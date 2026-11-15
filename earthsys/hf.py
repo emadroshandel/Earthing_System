@@ -153,10 +153,14 @@ class Soil:
 class LayeredSoil:
     """Horizontally layered soil: ρ₁ … ρ_N (Ω·m), thicknesses h₁ … h_{N−1}
     (m), and for every layer a constant or Alipio–Visacro frequency
-    dependence.  Each layer is a `Soil`."""
+    dependence.  Each layer is a `Soil`.
 
-    def __init__(self, rho, h=(), eps_r=10.0, model: str = "constant",
-                 level: str = "mean"):
+    eps_r, model and level are one value for all layers or a list with one
+    value per layer (1.13.0): a layer of rock can be constant with its own
+    permittivity under a frequency-dependent top soil, or each layer can
+    take its own Alipio–Visacro parameter set."""
+
+    def __init__(self, rho, h=(), eps_r=10.0, model="constant", level="mean"):
         rho = [float(r) for r in rho]
         h = [float(t) for t in h]
         if len(h) != len(rho) - 1:
@@ -164,14 +168,25 @@ class LayeredSoil:
                              "N − 1 thicknesses.")
         if h and min(h) <= 0:
             raise ValueError("Every layer thickness must be greater than zero.")
-        eps = list(eps_r) if isinstance(eps_r, (list, tuple)) else [eps_r] * len(rho)
-        self.layers = [Soil(r, e, model, level) for r, e in zip(rho, eps)]
+        def per_layer(v, what):
+            v = list(v) if isinstance(v, (list, tuple)) else [v] * len(rho)
+            if len(v) != len(rho):
+                raise ValueError(f"Give {what} once, or once for each of the {len(rho)} layers.")
+            return v
+
+        eps = per_layer(eps_r, "the relative permittivity")
+        models = per_layer(model, "the frequency dependence")
+        levels = per_layer(level, "the Alipio–Visacro parameter set")
+        self.layers = [Soil(r, e, m, lv) for r, e, m, lv in zip(rho, eps, models, levels)]
         self.rho = rho
         self.h = h
         self.N = len(rho)
         self.depths = list(np.cumsum(h)) if h else []
-        self.model = model
-        self.level = level
+        # the same in every layer?  (model and level then describe them all)
+        self.uniform_behaviour = len(set(models)) == 1 and (
+            len(set(eps)) == 1 if models[0] == "constant" else len(set(levels)) == 1)
+        self.model = models[0] if len(set(models)) == 1 else "mixed"
+        self.level = levels[0]
         self.rho0 = rho[0]
         self.eps_r = eps[0]
 
@@ -206,6 +221,12 @@ class LayeredSoil:
                 parts.append(f"ρ{i + 1} = {r:g} Ω·m to {self.depths[i]:g} m")
             else:
                 parts.append(f"ρ{i + 1} = {r:g} Ω·m below")
+        if not self.uniform_behaviour:
+            how = ["ε_r = %g, constant with frequency" % s.eps_r if s.model == "constant"
+                   else "frequency dependent (Alipio–Visacro, %s)" % s.level.replace("_", " ")
+                   for s in self.layers]
+            return (f"{self.N}-layer soil: "
+                    + "; ".join(f"{a} — {b}" for a, b in zip(parts, how)))
         dep = ("constant with frequency" if self.model == "constant" else
                f"frequency dependent (Alipio–Visacro, {self.level.replace('_', ' ')})")
         return f"{self.N}-layer soil: " + ", ".join(parts) + f"; ε_r = {self.eps_r:g}, " + dep
@@ -1686,7 +1707,8 @@ def analyse(items, rho0, eps_r=10.0, soil_model="constant", level="mean",
         horizontal = abs(b[2] - a[2]) < 1e-9
         out["single"] = dict(length=L, horizontal=horizontal,
                              grcev_fc_MHz=grcev_fc(rho0, L))
-        if horizontal and soil_model == "alipio_visacro":
+        top_model = soil_model[0] if isinstance(soil_model, (list, tuple)) else soil_model
+        if horizontal and top_model == "alipio_visacro":
             out["single"]["alipio"] = {s: alipio_ic(rho0, L, s)
                                        for s in ("first", "subsequent")}
     return out

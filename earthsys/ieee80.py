@@ -571,6 +571,14 @@ def design(rho: float, g: GridGeometry, IG_kA: float,
         warnings.append(
             f"{meshes} meshes along a side exceeds the 40 validated in IEEE Std "
             f"80-2013 §16.7; confirm E_m and E_s with the numerical solver.")
+    if str(getattr(g, "shape", "rectangular")).lower() in ("l", "t"):
+        # 1.13.0: say what the closed-form result is for these shapes
+        warnings.append(
+            f"{str(g.shape).upper()}-shaped grid: the equations take the true area, perimeter "
+            "and conductor length through the shape factors of Eq. (89) to (93), but still "
+            "assume uniform soil and an even spread of current, so E_m and E_s are "
+            "approximations for this outline. Check the layout with the numerical solver, "
+            "which takes the real geometry.")
     if str(getattr(g, "shape", "rectangular")).lower() == "irregular":
         warnings.append(
             "IEEE Std 80-2013 §16.7 validated the equations for square, "

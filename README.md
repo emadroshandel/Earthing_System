@@ -29,7 +29,7 @@ entirely inside your browser with no installation at all.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/validation-590%20tests-brightgreen.svg)](#11-validation-and-tests)
+[![Tests](https://img.shields.io/badge/validation-603%20tests-brightgreen.svg)](#11-validation-and-tests)
 
 ---
 
@@ -410,8 +410,8 @@ grid optimisation, the fall-of-potential test, induction, and IEC 62305-2 and -4
 ## 11. Validation and tests
 
 ```bash
-python -m unittest discover -s tests -v      # 590 tests
-python -m pytest tests                       # the same suite; pytest lists 597 items
+python -m unittest discover -s tests -v      # 603 tests
+python -m pytest tests                       # the same suite; pytest lists 610 items
 python audit.py                              # 54 independent re-derivations of the formulas
 ```
 
@@ -452,9 +452,10 @@ grid the numerical corner-mesh touch voltage is **931 V** against the closed-for
 
 ### Change history
 
-Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.12.0, adds the
-gD, gN and gK fuse classes, depths, ellipses and splines from a DXF drawing, plates with a
-stepped outline and the thunderstorm-warning footnote of Table E.3.
+Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.13.0, adds the
+screening factor of a faulted line's shield wires, a frequency dependence of its own for each
+soil layer in the lightning response, and a direct check of L- and T-shaped grids with the
+numerical solver.
 
 ## 12. Running it online
 
@@ -475,8 +476,10 @@ version, which needs no connection.
 
 - The closed-form IEEE 80 equations assume uniform soil and uniform current leakage. For an
   L-, T- or irregular grid they take the true area, perimeter and conductor length (the
-  shape factors n_c and n_d of Eq. (91)–(93)), but they remain approximations; for a
-  genuinely irregular outline use the numerical solver, which takes the real geometry.
+  shape factors n_c and n_d of Eq. (91)–(93)), but they remain approximations. From 1.13.0
+  the grid page says so with the result and offers one button that sends the evaluated L or T
+  layout to the numerical solver and solves it; for a genuinely irregular outline it opens the
+  numerical page, where the real geometry is entered or imported from a DXF drawing.
 - At most four soil layers. A fifth is left to the residuals, and the middle layers' ρ and h
   are often fixed only in combination (the result says which); layered solver runs take up
   to twice as long as uniform ones.
@@ -514,8 +517,12 @@ version, which needs no connection.
   uses the one-way line model, in which its own leakage does not change the station's soil
   potential. Induction from the faulted line is computed point by
   point along the route from the nearest point of the line (one earth-return current, no
-  shield-wire screening of its own, no current change along the line) and combined with the
-  conductive part assuming the GPR is in phase with the fault current.
+  current change along the line). The shield wires of the faulted line can be entered
+  (1.13.0): the earth-return current is then k = 1 − z_m/z_s times the line current, which
+  holds away from the ends of the line; within a few spans of the faulted tower or a station
+  take the earth-return current from the shield-wire ladder instead; the angle of k is not
+  carried. The induced part is combined with the conductive part assuming the GPR is in phase
+  with the fault current.
 - The shield-wire ladder couples the faulted line's shield wires (one or two) and those of
   lines sharing its corridor over the whole route (same tower positions and remote station)
   to the faulted phase and to each other; a line on another route, or sharing only part of
@@ -547,8 +554,8 @@ version, which needs no connection.
 - Lightning response: thin wires; foundations are concrete cylinders (plates, rafts and blocks
   are not modelled, nor is breakdown of the concrete); an electrode larger than the segment
   limit (800) is meshed fine at the injection and coarser away from it (1.9.3, within 0.1 % of
-  a finer mesh on grids up to 400 m); all layers share one frequency dependence and
-  permittivity; ionisation follows the CIGRE/IEEE formula, recommended for electrodes up to
+  a finer mesh on grids up to 400 m); each layer takes the frequency dependence and
+  permittivity given for all or its own (1.13.0); ionisation follows the CIGRE/IEEE formula, recommended for electrodes up to
   about 30 m, with an uncertain critical field E₀; in 10 Ω·m soil between 1 and 5 MHz the
   impedance is 5–16 % above Grcev's (conservative).
 - Fuses: the IEC 60269 gates give a current that operates every compliant fuse-link, which is

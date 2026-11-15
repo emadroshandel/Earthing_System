@@ -32,7 +32,7 @@ import os
 from . import (airterm, bem, dxfimport, earthtest, fuses, governing, hf, layered, powerfreq, risk, spd, studies, transfer, conductor, drawings, earthpit, faultcurrent, iec60364,
                iec62305, ieee80, ieee142, materials, reasoning, report, soil, standards)
 
-APP_VERSION = "1.12.0"
+APP_VERSION = "1.13.0"
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(BASE, "projects")
@@ -1037,6 +1037,28 @@ def api_transfer(p):
         lp = ind["line_path"]
         if len(lp) < 2 or any(len(q) < 2 for q in lp):
             raise ValueError("The faulted line's route needs at least two x, y points.")
+    # 1.13.0: with the shield wires of the faulted line given, the current
+    # entered is the line's fault current and the earth-return current that
+    # induces is k times it (transfer.screening_factor)
+    screening = None
+    if ind and ind.get("screen") and float(ind.get("I_A") or 0) > 0:
+        sc = ind["screen"]
+
+        def num(key, default):
+            v = sc.get(key)
+            try:
+                return default if v in (None, "") else float(v)
+            except (TypeError, ValueError):
+                raise ValueError("The shield-wire data of the faulted line must be numbers.") from None
+        screening = transfer.screening_factor(
+            float(route.get("rho_soil") or p.get("rho1", 100.0)), float(route.get("f", 50.0)),
+            sw_r_km=num("sw_r_km", 0.33), sw_gmr=num("sw_gmr", 0.004),
+            d_phase_sw=num("d_phase_sw", 8.0), n_wires=int(num("n_wires", 1)),
+            d_sw=num("d_sw", 10.0))
+        I_line = float(ind["I_A"])
+        screening = dict({k: v for k, v in screening.items() if k != "k"},
+                         I_line=I_line, I_earth=I_line * screening["k_abs"])
+        route = dict(route, induced=dict(ind, I_A=screening["I_earth"]))
     lim = p.get("limits") or {}
     kind = route.get("kind", "bare")
     coupled = _truthy(route.get("coupled", True)) and kind in ("bare", "coated")
@@ -1073,6 +1095,8 @@ def api_transfer(p):
             R_far=(float(route["R_far"]) if route.get("R_far") not in (None, "") else None),
             E_touch=lim.get("E_touch"), access_points=route.get("access_points"),
             induced=route.get("induced"), route_at=route_at)
+    if screening and res.get("induced"):
+        res["induced"]["screening"] = screening
     # circuit-field check (1.9.2): station and route as one network of
     # conductors with their impedance and mutual inductance; the larger touch
     # voltage of the two models is the design value
@@ -1161,6 +1185,30 @@ def api_hf(p):
         if len(rl) > 3:
             raise ValueError("The lightning model takes at most four layers.")
         layers = dict(rho=rl, h=hl)
+    # 1.13.0: each layer may have its own permittivity and frequency
+    # dependence: layer_soil = [dict(eps_r=, soil_model=, level=) or None, …],
+    # top layer first; whatever a layer leaves out is as given for all
+    per = p.get("layer_soil")
+    if per and layers:
+        n = 1 + len(layers["rho"])
+        per = list(per)[:n] + [None] * max(0, n - len(per))
+        eps_l, model_l, level_l = [], [], []
+        for k, q in enumerate(per):
+            q = q or {}
+            e = q.get("eps_r")
+            e = eps if e in (None, "") else float(e)
+            if not (1.0 <= e <= 200.0):
+                raise ValueError(f"Layer {k + 1}: relative permittivity must lie between 1 and 200.")
+            m = q.get("soil_model") or model
+            _require_choice(m, {"constant", "alipio_visacro"}, f"Layer {k + 1}: soil model")
+            lv = q.get("level") or level
+            _require_choice(lv, {"mean", "relatively_conservative", "conservative"},
+                            f"Layer {k + 1}: Alipio-Visacro parameter set")
+            eps_l.append(e)
+            model_l.append(m)
+            level_l.append(lv)
+        if len(set(eps_l)) > 1 or len(set(model_l)) > 1 or len(set(level_l)) > 1:
+            eps, model, level = eps_l, model_l, level_l
     E0 = p.get("E0")
     if E0 not in (None, "", 0, False):
         E0 = float(E0)

@@ -730,7 +730,21 @@ function renderGrid(d) {
   ]);
   $('#gChecks').innerHTML = checksHtml(d.checks, d.narrative) +
     (d.warnings || []).map(w => `<div class="note"><b>Applicability.</b> ${esc(w)}</div>`).join('') +
+    /* 1.13.0: an outline that is not a rectangle goes to the numerical solver in one step */
+    ((d.geometry && d.geometry.shape && d.geometry.shape !== 'rectangular')
+      ? `<div class="rowbtns"><button id="gToNum">${d.geometry.shape === 'irregular' ? 'Open the numerical solver for this outline' : 'Check this layout with the numerical solver'}</button></div>` : '') +
     (d.en50522 ? `<div class="note info"><b>Cross-check, BS EN 50522.</b> ${esc(d.en50522.note)}</div>` : '');
+  if ($('#gToNum')) $('#gToNum').onclick = () => {
+    const nav = document.querySelector('button.navitem[data-page="numerical"]');
+    if (nav) nav.click();
+    if (d.geometry.shape === 'irregular') {
+      if ($('#dxfBox')) $('#dxfBox').open = true;
+      toast('Enter the real outline here: import it from a DXF drawing, or add the conductors one by one.', '');
+      return;
+    }
+    $('#nFromGrid').click();          /* the clipped conductors and rods of the evaluated layout */
+    $('#nRun').click();
+  };
   const g = d.geometry, r = d.resistance;
   $('#gOut').innerHTML = rows([
     ['Grid area', 'A', g.A, 'm²', ''],
@@ -1249,7 +1263,8 @@ $('#tRun').onclick = e => run(e.target, async () => {
       access_points: V('tAccess').split(',').map(Number).filter(v => isFinite(v) && v > 0),
       path: parsePoints(V('tPath')),
       induced: NB('tIndI') ? Object.assign({ I_A: NB('tIndI'), d: N('tIndD', 30), s_from: N('tIndA', 0), s_to: NB('tIndB') },
-        V('tIndPath').trim() ? { line_path: V('tIndPath').split(';').map(q => q.trim()).filter(Boolean).map(q => q.split(',').map(Number)) } : {}) : null
+        V('tIndPath').trim() ? { line_path: V('tIndPath').split(';').map(q => q.trim()).filter(Boolean).map(q => q.split(',').map(Number)) } : {},
+        $('#tIndSw') && V('tIndSw') !== '0' ? { screen: { n_wires: +V('tIndSw'), sw_r_km: N('tIndSwR', 0.33), sw_gmr: N('tIndSwG', 0.004), d_phase_sw: N('tIndSwD', 8), d_sw: N('tIndSwS', 10) } } : {}) : null
     }
   };
   if (NB('nRho2') !== null && NB('nHl') !== null) { p.rho2 = NB('nRho2'); p.h_layer = NB('nHl'); }
@@ -1280,6 +1295,8 @@ $('#tRun').onclick = e => run(e.target, async () => {
     ]) + `<table class="data" style="margin-top:8px"><thead><tr><th>Access point (m)</th><th style="text-align:right">Metal (V)</th><th style="text-align:right">Soil (V)</th><th style="text-align:right">Touch (V)</th>${d.access.some(a => a.touch_check !== undefined) ? '<th style="text-align:right">Check (V)</th>' : ''}<th></th></tr></thead><tbody>` +
     d.access.map(a => `<tr><td>${fmt(a.s)}</td><td class="n">${fmt(a.V_metal)}</td><td class="n">${fmt(a.V_soil)}</td><td class="n">${fmt(a.touch)}</td>${a.touch_check !== undefined ? `<td class="n">${fmt(a.touch_check)}</td>` : ''}<td>${a.passed === null || a.passed === undefined ? '' : (a.passed ? '✓' : '✗')}</td></tr>`).join('') +
     '</tbody></table>' + (d.induced ? rows([
+      ...(d.induced.screening ? [['Screening factor of the shield wires', 'k', d.induced.screening.k_abs, '—',
+        `earth-return current ${fmt(d.induced.screening.I_earth)} A of ${fmt(d.induced.screening.I_line)} A in the line; angle ${fmt(d.induced.screening.k_angle_deg, 1)}° not carried`]] : []),
       ['Mutual impedance to the faulted line', 'z_m', `${fmt(d.induced.zm_per_km[0], 3)} + j${fmt(d.induced.zm_per_km[1], 3)}`, 'Ω/km', `at ${fmt(d.induced.d)} m (Carson)`],
       ['Induced EMF', 'E', d.induced.emf_total, 'V', d.induced.mode === 'geometry'
         ? `up to ${fmt(d.induced.emf_per_km)} V/km, ${fmt(d.induced.exposure_m)} m exposed, nearest approach ${fmt(d.induced.d)} m`
@@ -1315,6 +1332,16 @@ $('#hRun').onclick = e => run(e.target, async () => {
     if (NB('nRho3') !== null && NB('nH2') !== null) { rho.push(NB('nRho3')); h.push(NB('nH2')); }
     if (rho.length === 2 && NB('nRho4') !== null && NB('nH3') !== null) { rho.push(NB('nRho4')); h.push(NB('nH3')); }
     p.layers = { rho, h };
+    /* 1.13.0: a layer may have its own frequency dependence and permittivity */
+    const per = [1, 2, 3, 4].slice(0, rho.length + 1).map(k => {
+      const m = $('#hL' + k + 'Model') ? V('hL' + k + 'Model') : '', e = $('#hL' + k + 'Eps') ? NB('hL' + k + 'Eps') : null;
+      if (!m && e === null) return null;
+      const q = {};
+      if (m) { [q.soil_model, q.level] = m.split('|'); }
+      if (e !== null) q.eps_r = e;
+      return q;
+    });
+    if (per.some(Boolean)) p.layer_soil = per;
   }
   if ($('#hIon').checked) p.E0 = N('hE0', 400);
   if (BEM_ITEMS.some(it => it.kind === 'fence')) toast('Fences are left out of the lightning model.', '');

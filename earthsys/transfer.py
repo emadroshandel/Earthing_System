@@ -313,6 +313,52 @@ def mutual_earth_return(rho_soil: float, f: float, d: float) -> complex:
     return complex(MU0 * w / 8.0, MU0 * w / (2 * math.pi) * math.log(De / max(d, 1e-3)))
 
 
+def screening_factor(rho_soil: float, f: float = 50.0, *, sw_r_km: float = 0.33,
+                     sw_gmr: float = 0.004, d_phase_sw: float = 8.0, n_wires: int = 1,
+                     d_sw: float | None = None) -> dict:
+    """Screening factor of the shield wire(s) of a faulted overhead line
+    (1.13.0).
+
+    The fault current I in the phase conductor induces a current in the
+    shield wires, earthed at every tower, that flows back against it.  Far
+    from the ends of the line that current is (z_m/z_s)·I, so the current
+    that returns through the earth — the one whose field reaches a pipe or
+    cable beside the line — is
+
+        I_earth = k·I,     k = 1 − z_m / z_s
+
+    with z_s the self impedance with earth return of the shield wire (of the
+    bundle, for two) and z_m its mutual impedance with the faulted phase,
+    both from Carson's equations (the screening factor of earth wires of
+    ITU-T K.26 and the CCITT Directives, vol. II).  A steel wire screens
+    little (k ≈ 0.95), an aluminium-steel one a good deal (k ≈ 0.6–0.75),
+    two of them more.
+
+    It holds where the conductor's distance from the line is large against
+    the spacing of phase and shield wire, and away from the ends of the
+    line: within a few spans of the faulted tower or of a station the shield
+    wire also carries current that left through the tower footings, which
+    the shield-wire ladder of the fault page computes.
+
+    Returns k (complex), its magnitude and angle, z_s and z_m in Ω/km."""
+    from .faultcurrent import bundle_self, carson_mutual
+    if rho_soil <= 0 or f <= 0:
+        raise ValueError("Soil resistivity and frequency must be positive.")
+    if sw_r_km <= 0 or sw_gmr <= 0 or d_phase_sw <= 0:
+        raise ValueError("The shield wire needs a resistance, a GMR and a distance from the "
+                         "faulted phase, all greater than zero.")
+    n = int(n_wires)
+    if n not in (1, 2):
+        raise ValueError("A line has one or two shield wires.")
+    zs = bundle_self(float(sw_r_km), float(sw_gmr), n, float(d_sw or 0.0), rho_soil, f)
+    zm = carson_mutual(float(d_phase_sw), rho_soil, f)
+    k = 1.0 - zm / zs
+    return dict(k=k, k_abs=float(abs(k)), k_angle_deg=float(math.degrees(cmath.phase(k))),
+                zs_km=[float(zs.real), float(zs.imag)], zm_km=[float(zm.real), float(zm.imag)],
+                n_wires=n, sw_r_km=float(sw_r_km), sw_gmr=float(sw_gmr),
+                d_phase_sw=float(d_phase_sw), d_sw=(float(d_sw) if n == 2 else None))
+
+
 def induced_emf_profile(route_at, length: float, line_path, I_A: float, rho_soil: float,
                         f: float = 50.0, d_min: float = 1.0, ds: float = 2.0):
     """EMF per metre induced along a route of any shape by a faulted line of

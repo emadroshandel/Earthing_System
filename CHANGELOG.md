@@ -3,6 +3,40 @@
 What changed in each version of Earthing System, newest first. Version numbers in the source
 comments and in the test file names (`tests/test_v187_…`) refer to these entries.
 
+## 1.13.0
+
+Three more of the limitations listed in the README are eased. No existing result changes;
+the IEEE 80 page gains one applicability note for L- and T-shaped grids.
+
+1. **Induction: screening by the shield wires of the faulted line.** On the transferred-
+   potential page the shield wires of the faulted line can be entered (one or two; resistance,
+   GMR, distance from the faulted phase). The current typed is then the line's fault current
+   and the earth-return current that induces is k times it, with the screening factor
+   k = 1 − z_m/z_s from Carson's equations (ITU-T K.26; `transfer.screening_factor`). The
+   factor was checked against the shield-wire ladder of the fault page, an independent
+   solution: far from the ends of a 120 km line the earth carries k·I to seven figures. It
+   holds away from the ends of the line; the help text says what to do near them. The angle
+   of k is not carried, and the in-phase assumption stays.
+2. **Lightning response: each soil layer with its own behaviour.** In a layered soil a layer
+   can be given its own frequency dependence (constant, or one of the three Alipio–Visacro
+   parameter sets) and, when constant, its own permittivity — rock taken as constant under a
+   frequency-dependent top soil, for example. The solver already carried one complex
+   conductivity per layer, so nothing in it changed; one value for all layers gives the
+   results of before, bit for bit.
+3. **IEEE 80: L- and T-shaped grids.** The result now states that E_m and E_s are
+   approximations for these outlines, and a button sends the evaluated layout to the numerical
+   solver and solves it. For an irregular outline the button opens the numerical page and its
+   DXF import.
+
+Not done: several bond points on a fence (limitation 3). A fence rail above ground is
+coupled inductively to the grid conductors below it, and at 50 Hz that coupling is as large
+as the rail's own impedance; the circuit-field model has no conductors in the air, and a
+lumped rail impedance without the coupling would give bond currents wrong by tens of per
+cent. It needs above-ground conductors in the solver and a reference case to validate
+against.
+
+13 new tests (`tests/test_v1130_limits.py`).
+
 ## 1.12.0
 
 Four of the limitations listed in the README are removed. Results of existing projects are
