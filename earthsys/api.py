@@ -32,7 +32,7 @@ import os
 from . import (airterm, bem, dxfimport, earthtest, fuses, governing, hf, layered, powerfreq, risk, spd, studies, transfer, conductor, drawings, earthpit, faultcurrent, iec60364,
                iec62305, ieee80, ieee142, materials, reasoning, report, soil, standards)
 
-APP_VERSION = "1.11.0"
+APP_VERSION = "1.11.1"
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(BASE, "projects")
@@ -1915,8 +1915,7 @@ def api_standards(p):
 def api_report(p):
     lang = _require_choice(p.get("lang", "en"), {"en", "fa"}, "Report language")
     html_doc = report.build(p.get("data", {}), lang)
-    name = p.get("filename") or f"earthing_report_{lang}.html"
-    name = os.path.basename(name)
+    name = _safe_filename(p.get("filename"), f"earthing_report_{lang}", ".html")
     os.makedirs(OUTPUTS, exist_ok=True)
     path = os.path.join(OUTPUTS, name)
     with open(path, "w", encoding="utf-8") as fh:
@@ -1952,7 +1951,7 @@ def api_drawings(p):
             opt.pop(key, None)
     res = drawings.build(dict(results=results, options=opt, meta=p.get("meta") or {},
                               version=APP_VERSION))
-    pre = os.path.basename(res["filename"] or "drawings")
+    pre = _safe_filename(res["filename"], "drawings")
     if p.get("save") is False:
         res["saved_to"] = None
         return res
@@ -1970,11 +1969,30 @@ def api_drawings(p):
     return res
 
 
+# Names Windows keeps for devices: a file called CON.json cannot be opened there.
+_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {f"{d}{i}" for d in ("COM", "LPT") for i in range(1, 10)}
+
+
+def _safe_filename(name, default, ext=""):
+    """A file name that is valid on Windows, macOS and Linux, from whatever
+    the user typed: no folder separators (63/20 kV becomes 63_20 kV), no characters a file system refuses, no
+    leading or trailing dots or spaces, no reserved device name (1.11.1).
+    Letters of any script (Persian included) are kept."""
+    name = str(name if name not in (None, "") else default)
+    if ext and name.lower().endswith(ext):
+        name = name[:-len(ext)]
+    name = "".join("_" if (c in '<>:"|?*/\\' or ord(c) < 32) else c for c in name)
+    name = name.strip(" .")[:120].strip(" .")
+    if not name:
+        name = default
+    if name.split(".")[0].upper() in _RESERVED_NAMES:
+        name = "_" + name
+    return name + ext
+
+
 def api_project_save(p):
     os.makedirs(PROJECTS, exist_ok=True)
-    name = os.path.basename(p.get("name") or "project")
-    if not name.endswith(".json"):
-        name += ".json"
+    name = _safe_filename(p.get("name"), "project", ".json")
     path = os.path.join(PROJECTS, name)
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(p.get("data", {}), fh, indent=2, ensure_ascii=False)
@@ -1993,7 +2011,7 @@ def api_project_list(_):
 
 
 def api_project_load(p):
-    name = os.path.basename(p.get("name", ""))
+    name = os.path.basename(str(p.get("name") or ""))
     path = os.path.join(PROJECTS, name)
     if not os.path.isfile(path):
         raise FileNotFoundError(f"Project '{name}' not found.")
@@ -2046,4 +2064,8 @@ ROUTES = {
 def dispatch(path: str, payload: dict) -> dict:
     """Call an endpoint by its route path. Raises KeyError for unknown paths."""
     fn = ROUTES[path]
-    return clean(fn(payload or {}))
+    if payload is None:
+        payload = {}
+    if not isinstance(payload, dict):
+        raise ValueError("The request body must be a JSON object ({\"name\": value, ...}).")
+    return clean(fn(payload))

@@ -280,6 +280,12 @@ table.data.checks tr.crow.open td{background:var(--panel-2)}
   border-radius:3px;transition:width .4s ease}
 #boot.failed .bootbar i{background:var(--bad)}
 #boot.failed .bootlogo{color:var(--bad)}
+#boot.failed .bootbar{display:none}
+.bootfail{margin-top:4px;text-align:left}
+.bootfail p{color:var(--ink);line-height:1.55}
+.bootfail a{color:var(--accent)}
+.bootfail button{margin:2px 0 6px}
+.bootfail .bootsub{overflow-wrap:anywhere}
 
 .doc figure{margin:18px 0 4px;text-align:center}
 .doc figure img{max-width:100%;border:1px solid var(--line);border-radius:7px;background:#fff}

@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import mimetypes
 import os
 import socket
@@ -43,15 +42,66 @@ from urllib.parse import urlparse, unquote
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(BASE, "web")
-PROJECTS = os.path.join(BASE, "projects")
-OUTPUTS = os.path.join(BASE, "outputs")
 sys.path.insert(0, BASE)
 
 from earthsys import bem                                      # noqa: E402
-from earthsys.api import (APP_VERSION, OUTPUTS, PROJECTS, ROUTES,  # noqa: E402
-                          clean)
+from earthsys.api import APP_VERSION, OUTPUTS, ROUTES, clean  # noqa: E402
+
+# The largest request body accepted (a DXF import is the biggest real one).
+MAX_BODY = 64 * 1024 * 1024
+
+# ---------------------------------------------------------------------------
+# Who may talk to the server (1.11.1)
+# ---------------------------------------------------------------------------
+# The server listens on the loopback address only, so every genuine request
+# comes from this computer and names it as 127.0.0.1, localhost or [::1] in its
+# Host header, whatever the port.  A request naming any other host was sent by
+# a web page that pointed its own domain at 127.0.0.1 (DNS rebinding); a POST
+# whose Origin is another site was sent by a page open in another tab.  Both
+# are refused.  Nothing here depends on the machine, the operating system or
+# the browser.  EARTHSYS_ALLOW_HOSTS (comma-separated host names) adds names
+# for the rare case of reaching the server through a tunnel or a proxy.
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
+def _allowed_hosts():
+    extra = os.environ.get("EARTHSYS_ALLOW_HOSTS", "")
+    return LOCAL_HOSTS | {h.strip().lower().strip("[]") for h in extra.split(",") if h.strip()}
+
+
+def _hostname(value):
+    """Host name of a Host header or an Origin, lower case, without port or
+    brackets; None when it cannot be read."""
+    value = (value or "").strip()
+    if not value:
+        return None
+    try:
+        return (urlparse(value if "//" in value else "//" + value).hostname or "").lower() or None
+    except ValueError:
+        return None
+
+
+def host_allowed(host_header):
+    return _hostname(host_header) in _allowed_hosts()
+
+
+def origin_allowed(origin_header):
+    """True when the request was not sent by another web site.  Browsers add
+    Origin to every cross-site POST; a request without one (the desktop
+    window on some platforms, a script, curl) is local by construction."""
+    if not origin_header:
+        return True
+    return _hostname(origin_header) in _allowed_hosts()
+
+
+def _inside(root, full):
+    """True when the file `full` lies inside the folder `root`."""
+    root = os.path.realpath(root)
+    full = os.path.realpath(full)
+    try:
+        return os.path.commonpath([root, full]) == root and full != root
+    except ValueError:                       # different drives on Windows
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -73,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if self.close_connection:
+            self.send_header("Connection", "close")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -85,8 +137,25 @@ class Handler(BaseHTTPRequestHandler):
         self._send(code, json.dumps(clean(payload), ensure_ascii=False,
                                     allow_nan=False).encode("utf-8"))
 
+    def _refused(self):
+        """Answer 403 and return True unless the request comes from this
+        computer (see LOCAL_HOSTS above)."""
+        ok_host = host_allowed(self.headers.get("Host"))
+        ok_origin = self.command == "GET" or origin_allowed(self.headers.get("Origin"))
+        if not (ok_host and ok_origin):
+            self.close_connection = True         # the body, if any, is not read
+        if not ok_host:
+            self._json(403, dict(error="This server answers only on 127.0.0.1 / localhost."))
+            return True
+        if not ok_origin:
+            self._json(403, dict(error="Requests from other web sites are not accepted."))
+            return True
+        return False
+
     # -- routing ----------------------------------------------------------
     def do_GET(self):
+        if self._refused():
+            return
         path = unquote(urlparse(self.path).path)
         if path in ("/api/meta", "/api/project/list"):
             try:
@@ -107,15 +176,27 @@ class Handler(BaseHTTPRequestHandler):
         self._static(WEB, path.lstrip("/"))
 
     def do_POST(self):
+        if self._refused():
+            return
         path = unquote(urlparse(self.path).path)
         fn = ROUTES.get(path)
         if not fn:
             return self._json(404, dict(error=f"Unknown endpoint {path}"))
         try:
             n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > MAX_BODY:
+            self.close_connection = True
+            return self._json(413 if n > MAX_BODY else 400,
+                              dict(error="The request is too large or has no valid length."))
+        try:
             payload = json.loads(self.rfile.read(n) or b"{}")
         except Exception as exc:
             return self._json(400, dict(error=f"Bad JSON: {exc}"))
+        if not isinstance(payload, dict):
+            return self._json(400, dict(error="The request body must be a JSON object "
+                                              "({\"name\": value, ...})."))
         try:
             self._json(200, fn(payload))
         except Exception as exc:
@@ -133,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
     def _static(self, root, rel):
         rel = rel.replace("\\", "/")
         full = os.path.normpath(os.path.join(root, rel))
-        if not full.startswith(os.path.normpath(root)) or not os.path.isfile(full):
+        if not _inside(root, full) or not os.path.isfile(full):
             return self._send(404, b"Not found", "text/plain; charset=utf-8")
         # The Windows registry often maps .js to text/plain, and browsers refuse
         # to run an ES module (the three.js view) served with that type, so the

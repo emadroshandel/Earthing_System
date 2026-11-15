@@ -15,7 +15,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The site is published only when the test suite and the formula audit pass
+  # on every supported Python version (1.11.1).
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   deploy:
+    needs: tests
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

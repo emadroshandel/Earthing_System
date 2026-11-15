@@ -56,6 +56,20 @@ window.ES = (function () {
     'studies.py', 'governing.py', 'parallel.py', 'dxfimport.py', 'powerfreq.py', 'earthtest.py', 'risk.py', 'spd.py', 'fuses.py', 'hmatrix.py', 'reasoning.py', 'report.py', 'cad.py', 'drawings.py', 'api.py',
   ];
   const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/';
+  // Fingerprints (SHA-384) of the files of this exact Pyodide release (1.11.1).
+  // Every one of them is checked by the browser before it is used, so a file
+  // changed on the way from the CDN is refused instead of run.  The packages
+  // (numpy) are checked by Pyodide itself against pyodide-lock.json, which is
+  // one of the files below.  Changing PYODIDE to another release means
+  // replacing all five:  openssl dgst -sha384 -binary FILE | openssl base64 -A
+  const PYODIDE_SRI = {
+    'pyodide.js': 'sha384-4X7gSPzQ4pHfjTE5aBEPJAQcHu55sciq+NWO3OUOZ3zHSJhn4te9CBjUyRSr+nei',
+    'pyodide.asm.js': 'sha384-r0/vSQNahhZUJBO7ne5kqeNO4O9xSg658nGR6cGiQtzyIYSOfY9J8JUwOUdUMEkd',
+    'pyodide.asm.wasm': 'sha384-nfuXSg0f8YmFmBVMelAoom75Yji4r0iU2RrxMHYAa+AIt0JGdHWbau1imflLNNEu',
+    'pyodide-lock.json': 'sha384-kW8BHvD8flyCLy52v2Ca0t5mO5oCeKABys/zXNtKhH8+Mgxf/rnKFeksLsjy0y5Y',
+    'python_stdlib.zip': 'sha384-3iWptIFECvk1VbDttuo8ZRZG8fk0MaHphrxgsJg6Rl40GnKqRLPRRuA7h+648E5D',
+  };
+  const REPO = 'https://github.com/emadroshandel/Earthing_System';
   // the worker sits next to this file, wherever the page is served from
   const SELF = (document.currentScript && document.currentScript.src) || '';
   const BOOTSTRAP = `
@@ -120,7 +134,12 @@ def _call(path, payload_json):
           }));
           window.ES.worker = true;
           resolve();
-        } else if (m.type === 'failed') { w.terminate(); reject(new Error(m.error)); }
+        } else if (m.type === 'failed') {
+          w.terminate();
+          const e = new Error(m.error);
+          e.code = m.code || '';
+          reject(e);
+        }
         else if (m.type === 'result') {
           const res = pending.get(m.id);
           pending.delete(m.id);
@@ -135,7 +154,7 @@ def _call(path, payload_json):
         pending.clear();
       };
       const files = MODULES.map(m => [m, new URL(window.ES.asset('earthsys/' + m), location.href).href]);
-      w.postMessage({ type: 'init', pyodide: PYODIDE, files, bootstrap: BOOTSTRAP });
+      w.postMessage({ type: 'init', pyodide: PYODIDE, sri: PYODIDE_SRI, files, bootstrap: BOOTSTRAP });
     });
   }
 
@@ -176,18 +195,51 @@ def _call(path, payload_json):
     splash('Starting the calculation engine in your browser…',
            'This happens once; the files are then cached by the browser.', 5);
 
-    await new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = PYODIDE + 'pyodide.js';
-      s.onload = res; s.onerror = () => rej(new Error('Could not load Pyodide.'));
-      document.head.appendChild(s);
-    });
+    // Every Pyodide file is fetched with its fingerprint (see PYODIDE_SRI);
+    // the two scripts are run from the checked copy, not fetched again.
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = String((input && input.url) || input);
+      if (url.startsWith(PYODIDE)) {
+        const sri = PYODIDE_SRI[url.slice(PYODIDE.length).split(/[?#]/)[0]];
+        if (sri) init = Object.assign({}, init, { integrity: sri });
+      }
+      return nativeFetch(input, init);
+    };
+    const runChecked = async name => {
+      const r = await fetch(PYODIDE + name);
+      if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + name);
+      const u = URL.createObjectURL(new Blob([await r.blob()], { type: 'text/javascript' }));
+      try {
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = u;
+          s.onload = res; s.onerror = () => rej(new Error('Could not run ' + name));
+          document.head.appendChild(s);
+        });
+      } finally { URL.revokeObjectURL(u); }
+    };
 
-    splash('Loading Python…', 'about 10 MB, once', 20);
-    const py = await loadPyodide({ indexURL: PYODIDE });
+    let py;
+    try {
+      await runChecked('pyodide.js');
+      splash('Loading Python…', 'about 10 MB, once', 20);
+      await runChecked('pyodide.asm.js');
+      // fetched here first: Pyodide waits for ever, without an error, when
+      // its WebAssembly file is refused (see engine.js)
+      await Promise.all(['pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip'].map(async name => {
+        const r = await fetch(PYODIDE + name);
+        if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + name);
+        await r.arrayBuffer();
+      }));
+      py = await loadPyodide({ indexURL: PYODIDE });
 
-    splash('Loading numpy…', 'needed by the boundary-element solver', 45);
-    await py.loadPackage('numpy');
+      splash('Loading numpy…', 'needed by the boundary-element solver', 45);
+      await py.loadPackage('numpy');
+    } catch (err) {
+      err.code = (await whyDownloadFailed(nativeFetch)) || 'download';
+      throw err;
+    }
 
     splash('Loading the Earthing System engine…', '', 70);
     py.FS.mkdirTree('/home/pyodide/earthsys');
@@ -210,6 +262,70 @@ def _call(path, payload_json):
     setTimeout(done, 250);
   }
 
+  // Why the engine could not be downloaded: the page is offline, the CDN
+  // cannot be reached from this network, or a file did not match its
+  // fingerprint ('' when it is none of these).
+  async function whyDownloadFailed(nativeFetch) {
+    if (navigator.onLine === false) return 'offline';
+    try {
+      const r = await nativeFetch(PYODIDE + 'pyodide.js', { cache: 'no-store' });
+      if (!r.ok) return 'blocked';
+    } catch (e) { return 'blocked'; }
+    try {
+      await nativeFetch(PYODIDE + 'pyodide.js',
+                        { cache: 'no-store', integrity: PYODIDE_SRI['pyodide.js'] });
+    } catch (e) { return 'integrity'; }
+    return '';
+  }
+
+  // The start-up failed: say why in plain words and what to do about it.
+  function failed(err) {
+    const WHY = {
+      offline: ['You appear to be offline.',
+        'This online version downloads Python and numpy (about 20 MB) from cdn.jsdelivr.net the ' +
+        'first time it is opened, and afterwards whenever the browser has cleared its cache. ' +
+        'Connect to the internet and try again.'],
+      blocked: ['The calculation engine could not be downloaded.',
+        'This network does not reach cdn.jsdelivr.net, where Python and numpy are fetched from. ' +
+        'A company firewall, a filter or an ad blocker is the usual cause. Try another network, ' +
+        'or allow cdn.jsdelivr.net.'],
+      integrity: ['A downloaded file failed its integrity check.',
+        'A file received from cdn.jsdelivr.net is not the one this version of Earthing System ' +
+        'expects, so it was not run. This can be a faulty network or proxy that alters files. ' +
+        'Try again on another network; if it persists, please report it.'],
+      download: ['The calculation engine could not be downloaded.',
+        'A file from cdn.jsdelivr.net did not arrive complete or did not pass its integrity ' +
+        'check, so it was not run. This is usually a brief network fault: try again.'],
+    };
+    const [title, text] = WHY[err && err.code] || ['The calculation engine could not start.',
+      'Your browser may be too old for WebAssembly, or may have run out of memory.'];
+    splash(title, '', 100);
+    const box = document.querySelector('#boot .bootbox');
+    const el = document.getElementById('boot');
+    if (!box || !el) return;
+    el.classList.add('failed');
+    el.setAttribute('role', 'alert');
+    const d = document.createElement('div');
+    d.className = 'bootfail';
+    const p = document.createElement('p');
+    p.textContent = text;
+    const local = document.createElement('p');
+    local.append('The installed version needs no connection at all: ');
+    const a = document.createElement('a');
+    a.href = REPO + '#2-install';
+    a.textContent = 'download Earthing System and run it on your computer';
+    local.append(a, '.');
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.textContent = 'Try again';
+    again.addEventListener('click', () => location.reload());
+    const detail = document.createElement('p');
+    detail.className = 'bootsub';
+    detail.textContent = 'Technical detail: ' + ((err && err.message) || String(err));
+    d.append(p, local, again, detail);
+    box.appendChild(d);
+  }
+
   window.ES.ready = (async () => {
     if (await haveServer()) {
       window.ES.mode = 'server';
@@ -222,15 +338,14 @@ def _call(path, payload_json):
         splash('Ready', '', 100);
         setTimeout(done, 250);
       } catch (werr) {
+        // a download failure would only repeat on the page's own thread
+        if (werr && werr.code) throw werr;
         // no worker (or it could not start): the page's own thread
         console.warn('Background engine unavailable, running on the page thread:', werr);
         await bootPyodide();
       }
     } catch (err) {
-      splash('The calculation engine could not start.',
-             (err && err.message) || String(err), 100);
-      const b = document.getElementById('boot');
-      if (b) b.classList.add('failed');
+      failed(err);
       throw err;
     }
   })();

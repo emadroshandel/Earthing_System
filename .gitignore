@@ -33,6 +33,14 @@ Claude outputs/
 docs/*.docx
 docs/*.pdf
 
+# Local helper that copies this folder into the clone
+sync_to_github.bat
+
+# Editor and office leftovers
+~$*
+.~lock*
+*.tmp
+
 # agent skills installed for this project (not part of the app)
 .claude/
 .agents/

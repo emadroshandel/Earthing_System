@@ -2,12 +2,11 @@ cff-version: 1.2.0
 title: "Earthing System: earthing system design for homes, buildings, substations and power plants"
 message: "If you use this software in academic work, please cite it as below."
 type: software
-version: "1.11.0"
-date-released: "2026-11-02"
+version: "1.11.1"
+date-released: "2026-11-15"
 authors:
   - family-names: Roshandel
     given-names: Emad
-    orcid: ""
 license: GPL-3.0-or-later
 repository-code: "https://github.com/emadroshandel/Earthing_System"
 abstract: >-

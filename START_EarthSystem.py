@@ -53,8 +53,8 @@ def main():
     print("  Earthing System - earthing (grounding) system design")
     print("  Python:", sys.version.split()[0], "-", sys.executable)
     print("=" * 60)
-    if sys.version_info < (3, 8):
-        print("\n  Python 3.8 or newer is required.")
+    if sys.version_info < (3, 9):
+        print("\n  Python 3.9 or newer is required.")
         input("\n  Press Enter to close...")
         return 1
     ensure("numpy")

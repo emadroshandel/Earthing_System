@@ -1,0 +1,5 @@
+# Earthing System with the native desktop window (python desktop.py).
+#
+#     pip install -r requirements-desktop.txt
+-r requirements.txt
+pywebview>=4.0

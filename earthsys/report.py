@@ -161,7 +161,6 @@ LABELS_FA = {
     "Risk R1, unprotected": "ریسک R1 بدون حفاظت",
     "Strike-point density": "چگالی نقاط برخورد",
     "Flashes to the structure": "تعداد صاعقه به سازه",
-    "Protection found": "حفاظت یافت‌شده",
     "Closest protection": "نزدیک‌ترین حفاظت",
     "Fuse operating time at the fault current": "زمان عملکرد فیوز در جریان خطا",
     "Other lines at the station": "خطوط دیگر متصل به پست",
@@ -250,7 +249,6 @@ LABELS_FA = {
     "Separation distance": "فاصله جدایش",
     "Soil model": "مدل خاک",
     "Soil resistivity": "مقاومت ویژه خاک",
-    "Split factor": "ضریب تقسیم جریان",
     "Step factor": "ضریب گام",
     "Step voltage": "ولتاژ گام",
     "Surface derating factor": "ضریب کاهش لایه سطحی",
@@ -304,8 +302,6 @@ LABELS_FA = {
     "GPR vs tolerable touch voltage": "مقایسه GPR با ولتاژ تماس مجاز",
     "Mesh (touch) voltage E_m": "ولتاژ چشمه (تماس) E_m",
     "Step voltage E_s": "ولتاژ گام E_s",
-    "Maximum touch voltage": "حداکثر ولتاژ تماس",
-    "Maximum step voltage": "حداکثر ولتاژ گام",
     "Fence touch voltage (fence)": "ولتاژ تماس حصار",
     "Earth-fault loop impedance Z_s": "امپدانس حلقه خطا Z_s",
     "TT electrode: R_A × I_a \u2264 50 V": "الکترود TT: R_A × I_a ≤ 50 V",
@@ -313,7 +309,6 @@ LABELS_FA = {
     "Automatic disconnection (U₀ \u2264 50 V)": "قطع خودکار (U₀ ≤ ۵۰ ولت)",
     "RCD selection": "انتخاب کلید جریان باقیمانده",
     "Earth-termination geometry": "هندسه سیستم زمین صاعقه",
-    "Number of down-conductors": "تعداد هادی‌های نزولی",
     "Earthing resistance \u2264 10 \u03a9 (recommended)":
         "مقاومت زمین ≤ ۱۰ اهم (توصیه‌شده)",
 }
