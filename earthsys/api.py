@@ -32,7 +32,7 @@ import os
 from . import (airterm, bem, dxfimport, earthtest, fuses, governing, hf, layered, powerfreq, risk, spd, studies, transfer, conductor, drawings, earthpit, faultcurrent, iec60364,
                iec62305, ieee80, ieee142, materials, reasoning, report, soil, standards)
 
-APP_VERSION = "1.11.1"
+APP_VERSION = "1.12.0"
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(BASE, "projects")
@@ -142,7 +142,8 @@ def api_meta(_):
         system_types=iec60364.SYSTEM_TYPES,
         disconnection_times=iec60364.DISCONNECTION_TIMES,
         fuse_gg={str(k): v for k, v in iec60364.FUSE_GG.items()},
-        fuse_systems={k: dict(name=v["name"], ratings=fuses.ratings(k)) for k, v in fuses.SYSTEMS.items()},
+        fuse_systems={k: dict(name=v["name"], ratings=fuses.ratings(k), klass=fuses.klass(k))
+                      for k, v in {**fuses.SYSTEMS, **fuses.CLASSES}.items()},
         mcb_multipliers=iec60364.MCB_MULTIPLIERS,
         lps_classes=iec62305.LPS_CLASS,
         impulse_fronts=iec62305.IMPULSE_FRONTS,
@@ -1456,12 +1457,42 @@ def api_dxf_import(p):
     sc = p.get("scale")
     if sc not in (None, "") and not _finite_pos(sc):
         raise ValueError("The scale (metres per drawing unit) must be positive.")
+    zg = p.get("z_ground")
+    try:
+        zg = float(zg) if zg not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        raise ValueError("The ground level z of the drawing must be a number.") from None
+    if not math.isfinite(zg):
+        raise ValueError("The ground level z of the drawing must be a number.")
     return dxfimport.to_items(
         _dxf_source(p), mapping, depth=float(p.get("depth", 0.6)),
         conductor_radius=float(p.get("conductor_radius", 0.005)),
         rod_length=float(p.get("rod_length", 3.0)), rod_radius=float(p.get("rod_radius", 0.008)),
         scale=float(sc) if sc not in (None, "") else None,
-        to_origin=_truthy(p.get("to_origin", True)), fence=p.get("fence") or {})
+        to_origin=_truthy(p.get("to_origin", True)), fence=p.get("fence") or {},
+        depth_from=str(p.get("depth_from") or "typed"), z_ground=zg)
+
+
+def api_plate_outline(p):
+    """Plate items for a plate with a stepped outline — L, T, U … (1.12.0)."""
+    outline = p.get("outline")
+    if isinstance(outline, str):
+        try:
+            outline = [[float(v) for v in q.replace(",", " ").split()]
+                       for q in outline.replace("\n", ";").split(";") if q.strip()]
+        except ValueError:
+            raise ValueError("A plate outline is a list of corners written as x,y; x,y; …") from None
+        if any(len(q) != 2 for q in outline):
+            raise ValueError("Every corner of a plate outline is two numbers, x,y.")
+    if not outline:
+        raise ValueError("Give the corners of the plate outline as x,y; x,y; …")
+    d = p.get("depth", 0.6)
+    try:
+        d = float(d)
+        n = int(float(p.get("strips") or 0))
+    except (TypeError, ValueError):
+        raise ValueError("Plate depth and strips must be numbers.") from None
+    return bem.plate_outline_items(outline, depth=d, strips=n)
 
 
 def api_bem_optimise(p):
@@ -2039,6 +2070,7 @@ ROUTES = {
     "/api/dxf/inspect": api_dxf_inspect,
     "/api/cable/sheath": api_cable_sheath,
     "/api/dxf/import": api_dxf_import,
+    "/api/plate/outline": api_plate_outline,
     "/api/earthtest": api_earthtest,
     "/api/fault/sweep": api_fault_sweep,
     "/api/risk": api_risk,

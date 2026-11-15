@@ -975,7 +975,10 @@ def _sec_studies(t, data):
                              "R_T = 10⁻⁵" + (f"; F = {_fmt(z.get('F'))} /yr against F_T = {_fmt(z.get('FT'))}"
                                              if z.get("FT") and z.get("systems") else "")
                              + (f"; of which surroundings (Annex E) {_fmt(z.get('RE'))}"
-                                if z.get("surroundings") else "")))
+                                if z.get("surroundings") else "")
+                             + (f"; L_F1E, L_O1E × {_fmt((z.get('surroundings') or {}).get('tws_factor'))}"
+                                " (TWS, Table E.3 footnote g)"
+                                if (z.get("surroundings") or {}).get("tws_factor", 1.0) != 1.0 else "")))
         if c:
             rows.append(_row(t, "Protection found" if rk.get("choice") else "Closest protection",
                              "LPS / bonding / SPD", f"{c.get('lps')} / {c.get('eb')} / {c.get('spd')}", "",

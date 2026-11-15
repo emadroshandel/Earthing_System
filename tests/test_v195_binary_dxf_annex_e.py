@@ -153,7 +153,7 @@ class TestAnnexE(unittest.TestCase):
         s = risk.surroundings_losses
         self.assertEqual(s(dict(scenario="toxic")), dict(
             LF1E=1.0, LO1E=0.0, LF2E=0.5, LO2E=0.0, PPE=1.0, scenario="toxic",
-            spreading=True, internal=False))
+            spreading=True, internal=False, tws_factor=1.0, tws="off"))
         x = s(dict(scenario="water", spreading=False, internal=True, area="railways"))
         self.assertEqual((x["LF1E"], x["LO1E"], x["LF2E"], x["LO2E"], x["PPE"]),
                          (0.25, 0.025, 0.5, 0.05, 0.25))

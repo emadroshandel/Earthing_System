@@ -3,6 +3,45 @@
 What changed in each version of Earthing System, newest first. Version numbers in the source
 comments and in the test file names (`tests/test_v187_…`) refer to these entries.
 
+## 1.12.0
+
+Four of the limitations listed in the README are removed. Results of existing projects are
+unchanged, with one exception named under 1.
+
+1. **Fuses: the gD, gN and gK classes, and fuse system D.** The gates of IEC 60269-2:2013
+   +A1:2016 are added, as fuse systems to choose in place of gG: gD (time-delay) and gN
+   (non-time-delay) of fuse system H, 15 A to 600 A and 15 A to 6000 A (Tables 801 to 803);
+   the class CC fuses of system J, 1 A to 30 A (Tables 1001 to 1003); and the gK fuse-links of
+   system K, 1250 A to 4800 A (Tables 1102, 1103, 1105). Every value was read from the
+   standard and checked against the printed page.
+   **A correction.** In IEC 60269-3:2010+A1:2013, Table 406 (gates for 2, 4, 6 and 10 A)
+   belongs to fuse system D, the Italian cylindrical fuses. Up to 1.11.1 these gates were
+   offered under "BS cylindrical (BS 88-3), system C". They now stand under their own name.
+   System C has no gates below 16 A in the standard (only the zones of Figures 304 and 305),
+   so a BS 88-3 fuse below 16 A chosen with "IEC 60269 gates" is now refused with a message
+   that points to the BS 7671 tables; from 16 A to 100 A it takes the Part 1 gates as before.
+2. **Risk: footnote g of Table E.3 (IEC 62305-2:2024).** With a thunderstorm warning system,
+   the injury losses L_F1E and L_O1E of damage that remains inside the site fence can be
+   reduced. The footnote prints the factor as (1 − P_TWS); Annex B defines P_TWS as the
+   probability that the system does *not* detect the event and multiplies every other risk by
+   P_TWS, so that a better system gives the larger reduction. The two disagree, so the page
+   offers both — "× P_TWS (consistent with Annex B)" and "× (1 − P_TWS) (as printed)" — and
+   applies neither unless chosen. The report states the factor used.
+3. **DXF import: depth from the drawing, ellipses and splines.** With "Depth: from the levels
+   (z) of the drawing", the depth of every point is its distance below the ground level of the
+   drawing: 3D lines and polylines give sloping conductors, a vertical line gives a rod with
+   its own top depth and length, a point or block gives the top of a rod, and anything drawn
+   at the ground level keeps the burial depth typed. A ground level can be given for drawings
+   in real levels above a datum. ELLIPSE entities are read as 15° chords and SPLINE entities
+   are evaluated (de Boor, rational weights included) at eight chords per knot span. The
+   layer table shows the levels each layer is drawn at. The default is unchanged.
+4. **Plates with a stepped outline.** "Plate of another shape" on the numerical page takes
+   the corners of an L, T, U, cross or stepped outline and cuts it into the fewest rectangles
+   that fill it, added to the table as ordinary plates. A rectangle cut in two or three this
+   way has the resistance of the whole within 0.15 %.
+
+30 new tests (`tests/test_v1120_limits.py`).
+
 ## 1.11.1
 
 Hardening and housekeeping; no calculation changed and every result is the same as in 1.11.0.

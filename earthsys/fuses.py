@@ -27,8 +27,12 @@ are three sources, from the most general to the most exact:
   (I_min(10 s), I_max(5 s), I_min(0.1 s), I_max(0.1 s) for 16–1250 A) and
   Table 7 (pre-arcing I²t at 0.01 s), completed for the small ratings by the
   fuse systems of IEC 60269-2:2013+A1:2016 (system A, Table 102) and
-  IEC 60269-3:2010+A1:2013 (systems A, B, C and F, Tables 103, 203, 406 and
-  602).  aM fuse-links follow Table 4 of Part 1.  The upper limit of the
+  IEC 60269-3:2010+A1:2013 (systems A, B, D and F, Tables 103, 203, 406 and
+  602).  aM fuse-links follow Table 4 of Part 1.  The North American classes
+  of IEC 60269-2 have gates of their own, as multiples of the rating: gD
+  (time-delay) and gN (non-time-delay) of fuse system H (Tables 801 to 803) and of fuse system J (class CC, Tables 1001 to 1003);
+  so have the gK fuse-links of fuse system K, 1250 A to 4800 A (Tables 1102,
+  1103 and 1105) — 1.12.0.  The upper limit of the
   band — I_max(5 s), I_max(0.1 s), the conventional fusing current I_f at the
   conventional time and √(I²t_max/0.01 s) — joined by straight lines on
   log–log axes, gives a current that operates *any* compliant fuse-link of
@@ -77,6 +81,83 @@ I2T_PART1 = {
 AM_UPPER = ((6.3, 60.0), (12.5, 0.5), (19.0, 0.1))
 AM_LOWER = ((4.0, 60.0), (8.0, 0.5), (10.0, 0.2))
 
+# ---------------------------------------------------------------- IEC 60269-2
+# Fuse system H, "gD" and "gN".  Table 803: pre-arcing
+# I²t at 0.01 s, (min, max) in A²s; the ratings are those of the table.
+I2T_SYSTEM_H = {
+    10: (0.08e3, 0.23e3), 15: (0.17e3, 0.49e3), 17.5: (0.24e3, 0.70e3), 20: (0.31e3, 0.93e3),
+    25: (0.50e3, 1.4e3), 30: (0.70e3, 2.1e3), 35: (1.2e3, 3.5e3), 40: (1.6e3, 4.7e3),
+    50: (2.4e3, 7.1e3), 60: (3.5e3, 10e3), 70: (5.5e3, 17e3), 80: (7.5e3, 23e3),
+    100: (11e3, 33e3), 125: (17e3, 49e3), 150: (24e3, 70e3), 175: (33e3, 98e3),
+    200: (49e3, 130e3), 250: (70e3, 200e3), 300: (98e3, 290e3), 350: (130e3, 390e3),
+    400: (200e3, 580e3), 500: (300e3, 890e3), 600: (410e3, 1200e3), 700: (730e3, 2000e3),
+    800: (900e3, 2700e3), 1000: (1300e3, 3800e3), 1200: (2100e3, 6000e3),
+    1400: (2800e3, 8400e3), 1600: (3800e3, 11000e3), 2000: (6000e3, 17000e3),
+    2500: (9000e3, 26000e3), 3000: (13000e3, 38000e3), 3500: (17000e3, 50000e3),
+    4000: (26000e3, 74000e3), 5000: (38000e3, 110000e3), 6000: (50000e3, 150000e3),
+}
+# Fuse system J, "gD class CC" and "gN class CC".  Table 1003, A²s
+I2T_SYSTEM_J = {
+    1: (0.0012e3, 0.0028e3), 2: (0.0035e3, 0.008e3), 3: (0.007e3, 0.017e3),
+    4: (0.015e3, 0.035e3), 5: (0.02e3, 0.051e3), 6: (0.03e3, 0.072e3), 7: (0.04e3, 0.1e3),
+    9: (0.06e3, 0.15e3), 10: (0.08e3, 0.23e3), 12: (0.11e3, 0.32e3), 15: (0.17e3, 0.49e3),
+    17.5: (0.24e3, 0.70e3), 20: (0.31e3, 0.93e3), 25: (0.50e3, 1.4e3), 30: (0.70e3, 2.1e3),
+}
+# Fuse system K, "gK".  Table 1103: gates, A; Table 1105: I²t at 0.01 s, A²s
+GATES_SYSTEM_K = {
+    1250: (5300, 9600, 13000, 21800), 1600: (6800, 12600, 17000, 28000),
+    2000: (8700, 16100, 21800, 35400), 2500: (11100, 20500, 28000, 44600),
+    3200: (14300, 26500, 35400, 56500), 4000: (18500, 34400, 44600, 72200),
+    4800: (23000, 42500, 56500, 87000),
+}
+I2T_SYSTEM_K = {
+    1250: (2700e3, 7900e3), 1600: (4760e3, 13700e3), 2000: (7900e3, 23800e3),
+    2500: (13700e3, 40000e3), 3200: (23800e3, 66000e3), 4000: (40000e3, 120000e3),
+    4800: (66000e3, 185000e3),
+}
+
+
+def _conv_system_H(In):
+    """Table 801: (I_nf, I_f, conventional time in s)."""
+    if In <= 60:
+        return 1.1 * In, 1.35 * In, 3600.0
+    if In <= 600:
+        return 1.1 * In, 1.35 * In, 2 * 3600.0
+    return 1.1 * In, 1.50 * In, 4 * 3600.0
+
+
+# Fuse systems whose gates are multiples of the rating (IEC 60269-2).  `mult`:
+# rows (lowest rating, included?, highest rating, the four multiples of
+# I_min(10 s), I_max(5 s), I_min(0.1 s), I_max(0.1 s)).
+CLASSES = {
+    "class_gD": dict(
+        klass="gD", name="gD time-delay fuses, 15–600 A (IEC 60269-2 fuse system H)",
+        source="IEC 60269-2 Table 802", i2t=I2T_SYSTEM_H, i2t_source="Table 803",
+        conv=_conv_system_H, conv_source="Table 801",
+        mult=((15, True, 600, (5.0, 8.0, 8.5, 13.0)),)),
+    "class_gN": dict(
+        klass="gN", name="gN non-time-delay fuses, 15–6000 A (IEC 60269-2 fuse system H)",
+        source="IEC 60269-2 Table 802", i2t=I2T_SYSTEM_H, i2t_source="Table 803",
+        conv=_conv_system_H, conv_source="Table 801",
+        mult=((15, True, 60, (2.0, 3.5, 4.7, 7.5)), (60, False, 600, (2.5, 4.5, 5.8, 9.0)),
+              (600, False, 6000, (3.5, 6.0, 9.0, 13.0)))),
+    "CC_gD": dict(
+        klass="gD", name="gD class CC time-delay fuses, 1–30 A (IEC 60269-2 fuse system J)",
+        source="IEC 60269-2 Table 1002", i2t=I2T_SYSTEM_J, i2t_source="Table 1003",
+        conv=lambda In: (1.1 * In, 1.35 * In, 3600.0), conv_source="Table 1001",
+        mult=((1, True, 30, (2.0, 5.0, 5.0, 9.0)),)),
+    "CC_gN": dict(
+        klass="gN", name="gN class CC non-time-delay fuses, 1–30 A (IEC 60269-2 fuse system J)",
+        source="IEC 60269-2 Table 1002", i2t=I2T_SYSTEM_J, i2t_source="Table 1003",
+        conv=lambda In: (1.1 * In, 1.35 * In, 3600.0), conv_source="Table 1001",
+        mult=((1, True, 30, (1.5, 3.0, 2.0, 6.5)),)),
+    "gK": dict(
+        klass="gK", name="gK fuses 1250–4800 A (IEC 60269-2 fuse system K)",
+        source="IEC 60269-2 Table 1103", i2t=I2T_SYSTEM_K, i2t_source="Table 1105",
+        conv=lambda In: (1.25 * In, 1.6 * In, 4 * 3600.0), conv_source="Table 1102",
+        table=GATES_SYSTEM_K),
+}
+
 # the small ratings of the fuse systems in Parts 2 and 3
 SYSTEMS = {
     "general": dict(name="IEC 60269-1 (16–1250 A)", extra={}, source="IEC 60269-1 Table 3"),
@@ -92,10 +173,22 @@ SYSTEMS = {
     "NF_cylindrical": dict(
         name="NF cylindrical fuse system, IEC 60269-3 system B", source="IEC 60269-3 Table 203",
         extra={6: (11.0, 28.0, 26.0, 72.0), 10: (22.0, 46.5, 47.0, 110.0)}),
-    "BS_cylindrical": dict(
-        name="BS cylindrical fuse system (BS 88-3), IEC 60269-3 system C", source="IEC 60269-3 Table 406",
+    # Table 406 belongs to fuse system D (Italian cylindrical fuses, type C);
+    # up to 1.11.1 it was filed under the BS cylindrical system (1.12.0).
+    "IT_cylindrical": dict(
+        name="Cylindrical fuses type C (Italian system), IEC 60269-3 system D",
+        source="IEC 60269-3 Table 406",
         extra={2: (3.7, 8.5, 6.0, 23.0), 4: (8.0, 18.0, 14.0, 45.0), 6: (12.0, 26.0, 28.0, 75.0),
                10: (22.0, 38.0, 50.0, 85.0)}),
+    # Fuse system C has no gates of its own below 16 A (Figures 304 and 305
+    # give zones only), so it takes the Part 1 gates from 16 A to its largest
+    # rating, 100 A (type II); Table 301: I_nf = 1.25 In, I_f = 1.6 In.
+    "BS_cylindrical": dict(
+        name="BS cylindrical fuse system (BS 88-3), IEC 60269-3 system C",
+        source="IEC 60269-1 Table 3", extra={}, max_rating=100,
+        hint=(" IEC 60269-3 gives this system no gates below 16 A: use the BS 7671 tables "
+              "(gG fuse, BS 88) or the manufacturer's curve. The gates filed under this "
+              "name up to version 1.11.1 are those of system D (Italian cylindrical fuses).")),
     "plugtop": dict(
         name="BS plug-top fuse-links (BS 1362), IEC 60269-3 system F", source="IEC 60269-3 Table 602",
         extra={3: (5.5, 9.5, 7.0, 19.0), 13: (30.0, 55.0, 70.0, 140.0)}, only_extra=True),
@@ -115,32 +208,72 @@ def _conventional(In, system):
     return 1.25 * In, 1.6 * In, h * 3600.0
 
 
+def _in_rows(In, rows):
+    for lo, lo_in, hi, m in rows:
+        if (In > lo or (lo_in and In == lo)) and In <= hi:
+            return m
+    return None
+
+
 def ratings(system="general"):
+    if system in CLASSES:
+        c = CLASSES[system]
+        if "table" in c:
+            return sorted(c["table"])
+        return sorted(r for r in c["i2t"] if _in_rows(r, c["mult"]))
     s = SYSTEMS[system]
     r = set(s["extra"])
     if not s.get("only_extra"):
-        r |= set(GATES_PART1)
+        r |= {x for x in GATES_PART1 if x <= s.get("max_rating", 1e9)}
     return sorted(r)
+
+
+def klass(system="general"):
+    """The utilization class of a fuse system: gG unless the system is one of
+    the gD, gN or gK classes of IEC 60269-2."""
+    return CLASSES[system]["klass"] if system in CLASSES else "gG"
+
+
+def _rating_list(system):
+    return ", ".join(f"{r:g}" for r in ratings(system))
 
 
 def gates(In, system="general"):
     """The gates of one rating: dict with the four gate currents, the I²t
-    at 0.01 s (≥ 16 A) and the conventional currents."""
-    if system not in SYSTEMS:
-        raise ValueError(f"Unknown fuse system '{system}'. Use one of: {', '.join(SYSTEMS)}.")
-    s = SYSTEMS[system]
+    at 0.01 s (where the standard gives it) and the conventional currents."""
+    if system not in SYSTEMS and system not in CLASSES:
+        raise ValueError(f"Unknown fuse system '{system}'. Use one of: "
+                         f"{', '.join(list(SYSTEMS) + list(CLASSES))}.")
     In_f = float(In)
+    if system in CLASSES:
+        c = CLASSES[system]
+        if "table" in c:
+            g = c["table"].get(In_f)
+        else:
+            m = _in_rows(In_f, c["mult"])
+            g = tuple(k * In_f for k in m) if m else None
+        if g is None or In_f <= 0:
+            raise ValueError(f"{In_f:g} A is not a rating with gates in {c['name']}; "
+                             f"ratings: {_rating_list(system)} A.")
+        Inf, If, tc = c["conv"](In_f)
+        return dict(In=In_f, system=system, klass=c["klass"], I_min_10s=float(g[0]),
+                    I_max_5s=float(g[1]), I_min_01s=float(g[2]), I_max_01s=float(g[3]),
+                    I_nf=Inf, I_f=If, t_conventional=tc, I2t_001s=c["i2t"].get(In_f),
+                    source=c["source"], i2t_source=c["i2t_source"],
+                    conv_source=c["conv_source"])
+    s = SYSTEMS[system]
     key = int(round(In_f)) if abs(In_f - round(In_f)) < 1e-9 else None
     if key in s["extra"]:
         g, src = s["extra"][key], s["source"]
-    elif key in GATES_PART1 and not s.get("only_extra"):
+    elif (key in GATES_PART1 and not s.get("only_extra")
+          and key <= s.get("max_rating", 1e9)):
         g, src = GATES_PART1[key], "IEC 60269-1 Table 3"
     else:
         raise ValueError(f"{In_f:g} A is not a rating with gates in {s['name']}; "
-                         f"standard ratings: {', '.join(str(r) for r in ratings(system))} A.")
+                         f"standard ratings: {_rating_list(system)} A." + s.get("hint", ""))
     Inf, If, tc = _conventional(In_f, system)
     i2t = I2T_PART1.get(key) if src == "IEC 60269-1 Table 3" or key in I2T_PART1 else None
-    return dict(In=In_f, system=system, I_min_10s=float(g[0]), I_max_5s=float(g[1]),
+    return dict(In=In_f, system=system, klass="gG", I_min_10s=float(g[0]), I_max_5s=float(g[1]),
                 I_min_01s=float(g[2]), I_max_01s=float(g[3]), I_nf=Inf, I_f=If,
                 t_conventional=tc, I2t_001s=i2t, source=src)
 
@@ -150,6 +283,20 @@ def band(In, kind="gG", system="general"):
     the time–current band, each a list of (current A, time s), current
     rising and time falling."""
     kind = kind.upper() if kind.lower() != "gg" else "gG"
+    if system in CLASSES:
+        # the gD, gN and gK classes of IEC 60269-2: the class is the system's
+        if kind not in ("GG", "gG", "GD", "GN", "GK"):
+            raise ValueError(f"{CLASSES[system]['name']} are not gM or aM fuse-links.")
+        g = gates(In, system)
+        up = [(g["I_f"], g["t_conventional"]), (g["I_max_5s"], 5.0), (g["I_max_01s"], 0.1)]
+        lo = [(g["I_nf"], g["t_conventional"]), (g["I_min_10s"], 10.0), (g["I_min_01s"], 0.1)]
+        if g["I2t_001s"]:
+            up.append((math.sqrt(g["I2t_001s"][1] / 0.01), 0.01))
+            lo.append((math.sqrt(g["I2t_001s"][0] / 0.01), 0.01))
+        src = (g["source"] + (", " + g["i2t_source"] if g["I2t_001s"] else "")
+               + ", " + g["conv_source"])
+        return dict(kind=g["klass"], In=float(In), system=system, upper=up, lower=lo,
+                    gates=g, source=src)
     if kind in ("GG", "gG", "GM"):
         g = gates(In, system)
         up = [(g["I_f"], g["t_conventional"]), (g["I_max_5s"], 5.0), (g["I_max_01s"], 0.1)]
@@ -263,7 +410,8 @@ def operating_current(t, *, kind="gG", rating=None, system="general", points=Non
     I, how = current_at(b["upper"], t)
     if I is None:
         raise ValueError(f"{t:g} s is longer than the conventional time of the fuse.")
-    name = SYSTEMS[system]["name"] if b["kind"] != "aM" else "IEC 60269-1"
+    name = ("IEC 60269-1" if b["kind"] == "aM"
+            else (CLASSES.get(system) or SYSTEMS[system])["name"])
     return dict(Ia=I, how=how, band=b,
                 basis=(f"{b['kind']} fuse {float(rating):g} A, {t:g} s: upper limit of the "
                        f"IEC 60269 gates ({b['source']}; {name}), {how} on log–log axes — "

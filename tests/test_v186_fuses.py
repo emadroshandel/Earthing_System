@@ -23,7 +23,7 @@ class TestGates(unittest.TestCase):
         self.assertEqual(fuses.gates(12, "industrial_A")["I_max_01s"], 140.4)
         self.assertEqual(fuses.gates(224, "industrial_A")["I_max_5s"], 1450)
         self.assertEqual(fuses.gates(13, "D_type")["I_min_01s"], 75.4)
-        self.assertEqual(fuses.gates(10, "BS_cylindrical")["I_max_01s"], 85.0)
+        self.assertEqual(fuses.gates(10, "IT_cylindrical")["I_max_01s"], 85.0)
         g = fuses.gates(13, "plugtop")
         self.assertEqual((g["I_max_5s"], g["t_conventional"]), (55.0, 1800.0))
         with self.assertRaises(ValueError):
@@ -142,9 +142,9 @@ class TestDisconnection(unittest.TestCase):
         self.assertIsNotNone(f["lines"]["curve_tol"])
         b = dispatch("/api/building", dict(system="TN-S", U0=230, rho=100, electrodes=self.EL,
                                            device=dict(kind="fuse_iec", rating_A=10,
-                                                       system="BS_cylindrical"),
+                                                       system="IT_cylindrical"),
                                            Z_line=0.5, Z_pe=0.5, Z_source=0.35))
-        self.assertIn("BS cylindrical", b["device"]["basis"])
+        self.assertIn("Italian", b["device"]["basis"])
         with self.assertRaises(ValueError):
             dispatch("/api/building", dict(system="TN-S", U0=230, rho=100, electrodes=self.EL,
                                            device=dict(kind="fuse_curve", points=" ")))

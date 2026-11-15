@@ -413,7 +413,8 @@ function rkPayload() {
     return { name: z.name, tz: z.tz, surface: z.surface, fire_risk: z.fire_risk, fire_provisions: z.fire_provisions,
              loss: z.loss, exposed: z.exposed, life_systems: z.life, FT: z.FT, systems,
              surroundings: z.sur ? { scenario: V('rkSurScen'), spreading: V('rkSurSpread') === '1',
-                                     area: V('rkSurArea'), internal: C('rkSurInt') } : null };
+                                     area: V('rkSurArea'), internal: C('rkSurInt'),
+                                     tws: V('rkSurTws') } : null };
   });
   if (!zones.length) throw new Error('Add at least one risk zone.');
   return { NG: N('rkNg', 4), k: N('rkK', 2), L: N('rkL', 40), W: N('rkW', 20), H: N('rkH', 15), location: V('rkLoc'),
@@ -554,13 +555,14 @@ window.esRefreshGoverning = async function () {
       toast(err.message || String(err), 'err'); return;
     }
     const L = DXF_INFO.layers;
-    box.innerHTML = `<div class="hint">${DXF_INFO.entities} entities; drawing unit: ${esc(DXF_INFO.unit)}${DXF_INFO.scale ? ` (${DXF_INFO.scale} m per unit)` : ' — give the scale below'}.</div>
+    box.innerHTML = `<div class="hint">${DXF_INFO.entities} entities; drawing unit: ${esc(DXF_INFO.unit)}${DXF_INFO.scale ? ` (${DXF_INFO.scale} m per unit)` : ' — give the scale below'}.${DXF_INFO.has_z ? ' The drawing has levels (z): the depths can be taken from it — see <i>Depth</i> below.' : ''}</div>
       <table class="data"><thead><tr><th>Layer</th><th>Contents</th><th>Import as</th></tr></thead><tbody>` +
       Object.keys(L).map(k => {
         const c = L[k], parts = [];
         if (c.lines) parts.push(`${c.lines} lines`); if (c.polylines) parts.push(`${c.polylines} polylines`);
         if (c.arcs) parts.push(`${c.arcs} arcs`); if (c.circles) parts.push(`${c.circles} circles`);
         if (c.points) parts.push(`${c.points} points / blocks`);
+        if (c.zmin || c.zmax) parts.push(c.zmin === c.zmax ? `at z = ${fmt(c.zmin)}` : `z from ${fmt(c.zmin)} to ${fmt(c.zmax)}`);
         return `<tr><td>${esc(k)}</td><td class="small">${parts.join(', ')}</td><td><select data-layer="${esc(k)}">` +
           ['conductor', 'rod', 'fence', 'ignore'].map(o => `<option value="${o}"${o === c.suggest ? ' selected' : ''}>${o}</option>`).join('') +
           '</select></td></tr>';
@@ -574,16 +576,25 @@ window.esRefreshGoverning = async function () {
     const d = await api('/api/dxf/import', {
       ...DXF_TEXT, mapping, depth: N('dxfDepth', 0.6), conductor_radius: N('dxfR', 0.005),
       rod_length: N('dxfRodL', 3), rod_radius: N('dxfRodR', 0.008),
-      scale: NB('dxfScale'), to_origin: C('dxfOrigin'), fence: { bonded: C('dxfBond') }
+      scale: NB('dxfScale'), to_origin: C('dxfOrigin'), fence: { bonded: C('dxfBond') },
+      depth_from: V('dxfDepthFrom'), z_ground: N('dxfZ0', 0)
     });
     if (replace) BEM_ITEMS = [];
     d.items.forEach(it => BEM_ITEMS.push(it));
     renderBem();
     const c = d.counts;
     $('#dxfOut').innerHTML = `<div class="note info">Imported ${c.conductors} conductor pieces, ${c.rings} rings, ${c.rods} rods and
-      ${c.fences} fences at ${d.scale} m per drawing unit${C('dxfOrigin') ? `; the drawing was moved by ${fmt(-d.origin[0])}, ${fmt(-d.origin[1])} units so that its lower-left corner is at the origin` : ''}.</div>`;
+      ${c.fences} fences at ${d.scale} m per drawing unit${C('dxfOrigin') ? `; the drawing was moved by ${fmt(-d.origin[0])}, ${fmt(-d.origin[1])} units so that its lower-left corner is at the origin` : ''}${d.depth_from === 'z' ? (d.depth_range ? `; ${d.from_z} depths came from the drawing, ${fmt(d.depth_range[0])} to ${fmt(d.depth_range[1])} m` : '; the drawing is flat at the ground level, so the burial depth given was used') : ''}.</div>`;
     toast('DXF geometry added to the electrode table.', 'ok');
   }
+  /* 1.12.0: a plate with a stepped outline, cut into rectangles */
+  if ($('#plAdd')) $('#plAdd').onclick = e => run(e.target, async () => {
+    const d = await api('/api/plate/outline', { outline: V('plOutline'), depth: N('plDepth', 0.6), strips: N('plStrips', 0) });
+    d.items.forEach(it => BEM_ITEMS.push(it));
+    renderBem();
+    $('#plOut').innerHTML = `<div class="note info">Added ${d.rectangles} plate${d.rectangles > 1 ? 's' : ''} filling the outline, ${fmt(d.area)} m² in all.</div>`;
+    toast('Plate added to the electrode table.', 'ok');
+  });
   $('#dxfAdd').onclick = e => run(e.target, () => load(false));
   $('#dxfReplace').onclick = e => run(e.target, () => load(true));
 })();

@@ -465,7 +465,8 @@ def device_Ia(kind: str, rating_A: float, t_required: float = 0.4,
             t_required, kind=fk, rating=rating_A, system=device.get("system", "general"),
             points=device.get("points") if kind == "fuse_curve" else None,
             tolerance_pct=device.get("tolerance_pct", 0.0) if kind == "fuse_curve" else 0.0)
-        out = dict(Ia=r["Ia"], basis=r["basis"], fuse_kind=fk)
+        out = dict(Ia=r["Ia"], basis=r["basis"],
+                   fuse_kind=r["band"]["kind"] if "band" in r else fk)
         if kind == "fuse_curve":
             out["curve"] = r["curve"]
         else:

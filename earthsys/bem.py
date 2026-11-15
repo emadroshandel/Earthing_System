@@ -2401,6 +2401,131 @@ def add_plate_item(net: "Network", item: dict):
         raise ValueError("A plate is horizontal or vertical.")
 
 
+def plate_rectangles(outline) -> list:
+    """The rectangles (x0, y0, Lx, Ly) that fill a plate whose plan outline is
+    a polygon with every side parallel to the x or the y axis — an L, a T, a
+    U, a cross, a stepped raft (1.12.0).  `outline`: the corners in order,
+    [[x, y], ...], closed or not.
+
+    The corners' x and y values cut the plan into cells; the cells inside
+    the outline are joined into strips along x and equal strips above one
+    another into rectangles, and the same is done along y; the smaller set
+    is returned (two rectangles for an L or a T, three for a U or a cross).
+    The rectangles share whole edges and cover the outline exactly."""
+    try:
+        pts = [(float(q[0]), float(q[1])) for q in outline]
+    except (TypeError, ValueError, IndexError):
+        raise ValueError("A plate outline is a list of corners written as x,y; x,y; …") from None
+    if any(not (math.isfinite(x) and math.isfinite(y)) for x, y in pts):
+        raise ValueError("Every corner of a plate outline needs a finite x and y.")
+    if len(pts) > 1 and pts[0] == pts[-1]:
+        pts = pts[:-1]
+    # drop repeated corners and corners on a straight side
+    pts = [q for i, q in enumerate(pts) if q != pts[i - 1]]
+    tol = 1e-9 * max([1.0] + [abs(v) for q in pts for v in q])
+    keep = []
+    for i, q in enumerate(pts):
+        a, b = pts[i - 1], pts[(i + 1) % len(pts)]
+        if not ((abs(a[0] - q[0]) <= tol and abs(b[0] - q[0]) <= tol)
+                or (abs(a[1] - q[1]) <= tol and abs(b[1] - q[1]) <= tol)):
+            keep.append(q)
+    pts = keep
+    if len(pts) < 4:
+        raise ValueError("A plate outline needs at least four corners.")
+    if len(pts) > 200:
+        raise ValueError("A plate outline takes at most 200 corners.")
+    n = len(pts)
+    edges = []
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % n]
+        if abs(a[0] - b[0]) > tol and abs(a[1] - b[1]) > tol:
+            raise ValueError(
+                f"The side from {a[0]:g},{a[1]:g} to {b[0]:g},{b[1]:g} is neither parallel to x nor "
+                "to y. A plate outline has square corners only; enter a slanted or curved plate as "
+                "several rectangles.")
+        edges.append((a, b))
+
+    def snap(vals):
+        out = []
+        for v in sorted(vals):
+            if not out or v - out[-1] > tol:
+                out.append(v)
+        return out
+
+    xs, ys = snap(q[0] for q in pts), snap(q[1] for q in pts)
+    # the outline must not cross or touch itself
+    for i in range(n):
+        for j in range(i + 1, n):
+            if j in (i + 1, (i - 1) % n) or (i == 0 and j == n - 1):
+                continue
+            (a, b), (c, d) = edges[i], edges[j]
+            lo1, hi1 = (min(a[0], b[0]), min(a[1], b[1])), (max(a[0], b[0]), max(a[1], b[1]))
+            lo2, hi2 = (min(c[0], d[0]), min(c[1], d[1])), (max(c[0], d[0]), max(c[1], d[1]))
+            if (lo1[0] <= hi2[0] + tol and lo2[0] <= hi1[0] + tol
+                    and lo1[1] <= hi2[1] + tol and lo2[1] <= hi1[1] + tol):
+                raise ValueError("The plate outline crosses or touches itself; enter such a "
+                                 "plate as separate outlines.")
+
+    def inside(x, y):
+        hit = False
+        for (x1, y1), (x2, y2) in edges:
+            if abs(x1 - x2) <= tol and min(y1, y2) < y < max(y1, y2) and x1 > x:
+                hit = not hit
+        return hit
+
+    nx, ny = len(xs) - 1, len(ys) - 1
+    cell = [[inside(0.5 * (xs[i] + xs[i + 1]), 0.5 * (ys[j] + ys[j + 1])) for i in range(nx)]
+            for j in range(ny)]
+
+    def merge(rows, ncol):
+        """Runs of filled cells along each row, joined with the equal run of
+        the next row: (first row, first column, rows, columns)."""
+        open_, done = {}, []
+        for j, row in enumerate(rows + [[False] * ncol]):
+            runs, i = [], 0
+            while i < ncol:
+                if row[i]:
+                    k = i
+                    while k < ncol and row[k]:
+                        k += 1
+                    runs.append((i, k - i))
+                    i = k
+                else:
+                    i += 1
+            nxt = {}
+            for r in runs:
+                nxt[r] = open_.pop(r) if r in open_ else j
+            done += [(j0, r[0], j - j0, r[1]) for r, j0 in open_.items()]
+            open_ = nxt
+        return done
+
+    by_x = [(xs[i], ys[j], xs[i + w] - xs[i], ys[j + h] - ys[j]) for j, i, h, w in merge(cell, nx)]
+    cols = [[cell[j][i] for j in range(ny)] for i in range(nx)]
+    by_y = [(xs[i], ys[j], xs[i + w] - xs[i], ys[j + h] - ys[j]) for i, j, w, h in merge(cols, ny)]
+    rects = by_y if len(by_y) < len(by_x) else by_x
+    if not rects:
+        raise ValueError("The plate outline encloses no area.")
+    return sorted(rects, key=lambda r: (r[1], r[0]))
+
+
+def plate_outline_items(outline, depth=0.6, strips=0) -> dict:
+    """Horizontal plate items of the numerical page for a plate with the plan
+    `outline` (see plate_rectangles), all at `depth`: the rectangles are
+    ordinary plates in metallic contact, solved together.  A rectangle cut
+    in two this way has the resistance of the whole within 0.15 %."""
+    depth = float(depth)
+    if not math.isfinite(depth) or depth < 0:
+        raise ValueError("A plate needs a depth of 0 or more.")
+    strips = int(strips or 0)
+    if strips and not 4 <= strips <= 96:
+        raise ValueError("A plate takes between 4 and 96 strips (0 = automatic).")
+    rects = plate_rectangles(outline)
+    items = [dict(kind="plate", orientation="horizontal", x0=round(x, 6), y0=round(y, 6),
+                  Lx=round(lx, 6), Ly=round(ly, 6), depth=depth, angle=0, strips=strips)
+             for x, y, lx, ly in rects]
+    return dict(items=items, rectangles=len(items), area=float(sum(r[2] * r[3] for r in rects)))
+
+
 def thick_warning(th) -> str:
     """Warning text for conductors kept at ten radii (1.9.1)."""
     if not th:

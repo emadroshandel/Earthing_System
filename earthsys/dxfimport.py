@@ -29,10 +29,20 @@ layout into the electrode table of the numerical page:
   their centre or insertion point; a CIRCLE on a *conductor* layer becomes a
   ring electrode.
 
-Arcs and polyline bulges are replaced by chords of at most 15°.  The drawing
-unit comes from $INSUNITS (millimetres, centimetres, metres, inches, feet)
-unless a scale is given, and the layout can be moved so that its lower-left
-corner is the origin.
+Arcs, polyline bulges and ellipses are replaced by chords of at most 15°, and
+splines by eight chords per knot span (1.12.0).  The drawing unit comes from
+$INSUNITS (millimetres, centimetres, metres, inches, feet) unless a scale is
+given, and the layout can be moved so that its lower-left corner is the
+origin.
+
+Depth (1.12.0).  By default every conductor lies at the burial depth given
+on import and the drawing is read as a plan.  With ``depth_from="z"`` the
+depth of each point is its distance below the ground level of the drawing,
+|z − z_ground| in drawing units times the scale, for every entity drawn off
+that level: 3D lines and polylines give sloping conductors, a vertical line
+gives a rod with its own top depth and length, and a point or block gives
+the top of a rod.  Whatever is drawn at the ground level itself (a flat
+drawing, z = 0) keeps the depth given on import.
 """
 
 from __future__ import annotations
@@ -215,7 +225,8 @@ def parse(text) -> dict:
         if code == 0:
             if cur is not None:
                 if cur["type"] == "VERTEX" and poly is not None:
-                    poly["pts"].append((cur.get(10, 0.0), cur.get(20, 0.0), cur.get(42, 0.0)))
+                    poly["pts"].append((cur.get(10, 0.0), cur.get(20, 0.0), cur.get(42, 0.0),
+                                        cur.get(30, 0.0)))
                 elif cur["type"] == "POLYLINE":
                     poly = cur
                     poly["pts"] = []
@@ -236,8 +247,9 @@ def parse(text) -> dict:
             if val == "ENDSEC":
                 section = None
             elif section == "ENTITIES" and val in ("LINE", "LWPOLYLINE", "POLYLINE", "VERTEX",
-                                                    "CIRCLE", "ARC", "POINT", "INSERT"):
-                cur = dict(type=val, layer="0", lw=[])
+                                                    "CIRCLE", "ARC", "POINT", "INSERT",
+                                                    "ELLIPSE", "SPLINE"):
+                cur = dict(type=val, layer="0", lw=[], ctrl=[], fit=[], knots=[], weights=[])
             i += 1
             continue
         if section == "HEADER":
@@ -255,7 +267,20 @@ def parse(text) -> dict:
                     cur["lw"][-1][1] = float(val)
                 elif code == 42 and cur["lw"]:
                     cur["lw"][-1][2] = float(val)
-            elif code in (10, 20, 30, 11, 21, 31, 40, 41, 42, 50, 51, 70):
+            elif cur["type"] == "SPLINE" and code in (10, 20, 30, 11, 21, 31, 40, 41):
+                try:
+                    v = float(val)
+                except ValueError:
+                    v = 0.0
+                if code in (10, 11):
+                    cur["ctrl" if code == 10 else "fit"].append([v, 0.0, 0.0])
+                elif code in (20, 30, 21, 31):
+                    lst = cur["ctrl" if code in (20, 30) else "fit"]
+                    if lst:
+                        lst[-1][1 if code in (20, 21) else 2] = v
+                else:
+                    cur["knots" if code == 40 else "weights"].append(v)
+            elif code in (10, 20, 30, 11, 21, 31, 38, 40, 41, 42, 50, 51, 70, 71):
                 try:
                     cur[code] = float(val)
                 except ValueError:
@@ -268,21 +293,62 @@ def parse(text) -> dict:
     return dict(entities=ents, insunits=header.get("INSUNITS"))
 
 
+def _spline_points(e, per_span=8):
+    """Points (x, y, z) along a SPLINE: the B-spline (rational when weights
+    are given) evaluated by de Boor's algorithm, `per_span` chords per knot
+    span; the fit points, or failing those the control points, when the knot
+    vector does not match."""
+    P, U, deg = e.get("ctrl") or [], e.get("knots") or [], int(e.get(71, 3))
+    n = len(P)
+    if n < 2 or deg < 1 or n <= deg or len(U) != n + deg + 1:
+        return [tuple(q) for q in (e.get("fit") or P)]
+    W = e.get("weights") or []
+    W = W if len(W) == n else [1.0] * n
+    H = [(q[0] * w, q[1] * w, q[2] * w, w) for q, w in zip(P, W)]
+
+    def at(k, u):
+        d = [list(H[j + k - deg]) for j in range(deg + 1)]
+        for r in range(1, deg + 1):
+            for j in range(deg, r - 1, -1):
+                den = U[j + 1 + k - r] - U[j + k - deg]
+                a = (u - U[j + k - deg]) / den if den else 0.0
+                d[j] = [(1 - a) * d[j - 1][i] + a * d[j][i] for i in range(4)]
+        x, y, z, w = d[deg]
+        return (x / w, y / w, z / w) if w else (x, y, z)
+
+    out = []
+    for k in range(deg, n):
+        if U[k + 1] <= U[k]:
+            continue
+        for i in range(per_span):
+            out.append(at(k, U[k] + (U[k + 1] - U[k]) * i / per_span))
+        last = k
+    if out:
+        out.append(at(last, U[last + 1]))
+    return out
+
+
 def _geometry(e):
-    """('path', [pts], closed) | ('point', (x, y), radius) | None, drawing units."""
+    """('path', [pts], closed, [z per point]) | ('circle', (x, y), radius, z) |
+    ('point', (x, y), 0.0, z) | None, in drawing units."""
     t = e["type"]
     if t == "LINE":
-        return ("path", [(e.get(10, 0.0), e.get(20, 0.0)), (e.get(11, 0.0), e.get(21, 0.0))], False)
+        return ("path", [(e.get(10, 0.0), e.get(20, 0.0)), (e.get(11, 0.0), e.get(21, 0.0))], False,
+                [e.get(30, 0.0), e.get(31, 0.0)])
     if t in ("LWPOLYLINE", "POLYLINE"):
         raw = e["lw"] if t == "LWPOLYLINE" else [list(q) for q in e.get("pts", [])]
         if len(raw) < 2:
             return None
         closed = bool(int(e.get(70, 0)) & 1)
+        if t == "POLYLINE" and int(e.get(70, 0)) & 8:        # 3D polyline: straight pieces
+            seq = raw + ([raw[0]] if closed else [])
+            return ("path", [(q[0], q[1]) for q in seq], closed, [q[3] for q in seq])
+        elev = e.get(38, 0.0) if t == "LWPOLYLINE" else e.get(30, 0.0)
         pts = [(raw[0][0], raw[0][1])]
         seq = raw + ([raw[0]] if closed else [])
         for a, b in zip(seq[:-1], seq[1:]):
             pts += _bulge_points((a[0], a[1]), (b[0], b[1]), a[2])
-        return ("path", pts, closed)
+        return ("path", pts, closed, [elev] * len(pts))
     if t == "ARC":
         cx, cy, r = e.get(10, 0.0), e.get(20, 0.0), e.get(40, 0.0)
         a0, a1 = math.radians(e.get(50, 0.0)), math.radians(e.get(51, 360.0))
@@ -290,12 +356,38 @@ def _geometry(e):
             a1 += 2 * math.pi
         n = max(1, int(math.ceil(math.degrees(a1 - a0) / 15.0)))
         return ("path", [(cx + r * math.cos(a0 + (a1 - a0) * k / n),
-                          cy + r * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)], False)
+                          cy + r * math.sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)], False,
+                [e.get(30, 0.0)] * (n + 1))
+    if t == "ELLIPSE":
+        cx, cy = e.get(10, 0.0), e.get(20, 0.0)
+        ux, uy = e.get(11, 0.0), e.get(21, 0.0)             # end of the major axis, from the centre
+        ratio = e.get(40, 1.0)
+        a0, a1 = e.get(41, 0.0), e.get(42, 2 * math.pi)
+        if a1 <= a0:
+            a1 += 2 * math.pi
+        full = abs((a1 - a0) - 2 * math.pi) < 1e-9
+        n = max(1, int(math.ceil(math.degrees(a1 - a0) / 15.0)))
+        pts = [(cx + ux * math.cos(a) - uy * ratio * math.sin(a),
+                cy + uy * math.cos(a) + ux * ratio * math.sin(a))
+               for a in (a0 + (a1 - a0) * k / n for k in range(n + 1))]
+        if math.hypot(ux, uy) <= 0:
+            return None
+        return ("path", pts, full, [e.get(30, 0.0)] * len(pts))
+    if t == "SPLINE":
+        q = _spline_points(e)
+        if len(q) < 2:
+            return None
+        closed = bool(int(e.get(70, 0)) & 1)
+        return ("path", [(a[0], a[1]) for a in q], closed, [a[2] for a in q])
     if t == "CIRCLE":
-        return ("circle", (e.get(10, 0.0), e.get(20, 0.0)), e.get(40, 0.0))
+        return ("circle", (e.get(10, 0.0), e.get(20, 0.0)), e.get(40, 0.0), e.get(30, 0.0))
     if t in ("POINT", "INSERT"):
-        return ("point", (e.get(10, 0.0), e.get(20, 0.0)), 0.0)
+        return ("point", (e.get(10, 0.0), e.get(20, 0.0)), 0.0, e.get(30, 0.0))
     return None
+
+
+def _zs(g):
+    return list(g[3]) if g[0] == "path" else [g[3]]
 
 
 def inspect(text) -> dict:
@@ -306,7 +398,13 @@ def inspect(text) -> dict:
         L = lay.setdefault(e["layer"], dict(lines=0, polylines=0, circles=0, points=0, arcs=0))
         t = e["type"]
         L[{"LINE": "lines", "LWPOLYLINE": "polylines", "POLYLINE": "polylines",
-           "CIRCLE": "circles", "ARC": "arcs", "POINT": "points", "INSERT": "points"}[t]] += 1
+           "CIRCLE": "circles", "ARC": "arcs", "POINT": "points", "INSERT": "points",
+           "ELLIPSE": "arcs", "SPLINE": "polylines"}[t]] += 1
+        g = _geometry(e)
+        if g:                                    # the levels the layer is drawn at (1.12.0)
+            zz = _zs(g)
+            L["zmin"] = min([L["zmin"]] + zz) if "zmin" in L else min(zz)
+            L["zmax"] = max([L["zmax"]] + zz) if "zmax" in L else max(zz)
     for name, L in lay.items():
         nm = name.lower()
         if "fence" in nm or "حصار" in name:
@@ -320,16 +418,24 @@ def inspect(text) -> dict:
         else:
             L["suggest"] = "ignore"
     u = d["insunits"]
+    has_z = any(abs(L.get("zmin", 0.0)) > 1e-9 or abs(L.get("zmax", 0.0)) > 1e-9 for L in lay.values())
     return dict(layers=lay, insunits=u, unit=UNIT_NAME.get(u, "unitless"),
                 scale=UNITS.get(u) if u is not None else None,
-                entities=len(d["entities"]))
+                entities=len(d["entities"]), has_z=has_z)
 
 
 def to_items(text, mapping: dict, depth: float = 0.6, conductor_radius: float = 0.005,
              rod_length: float = 3.0, rod_radius: float = 0.008, scale: float | None = None,
-             to_origin: bool = True, fence: dict | None = None, ring_min_radius: float = 1.0) -> dict:
+             to_origin: bool = True, fence: dict | None = None, ring_min_radius: float = 1.0,
+             depth_from: str = "typed", z_ground: float = 0.0) -> dict:
     """Electrode items for the numerical solver from the layers marked in `mapping`
-    ({layer: 'conductor' | 'rod' | 'fence' | 'ignore'})."""
+    ({layer: 'conductor' | 'rod' | 'fence' | 'ignore'}).  depth_from: 'typed'
+    (every conductor at `depth`) or 'z' (the depth of whatever is drawn off the
+    ground level `z_ground`, in drawing units, is its distance below it)."""
+    if depth_from not in ("typed", "z"):
+        raise ValueError("Depth comes from 'typed' (the burial depth given) or 'z' (the drawing).")
+    use_z = depth_from == "z"
+    z_ground = float(z_ground or 0.0)
     d = parse(text)
     if scale in (None, "", 0):
         scale = UNITS.get(d["insunits"]) or 1.0
@@ -359,23 +465,54 @@ def to_items(text, mapping: dict, depth: float = 0.6, conductor_radius: float = 
     def tr(q):
         return [round((q[0] - ox) * scale, 4), round((q[1] - oy) * scale, 4)]
 
+    seen = []                                    # depths taken from the drawing
+
+    def dep(z):
+        """Depth of a point drawn at level z: its distance below the ground
+        level, or the depth given on import when it is drawn at that level."""
+        if not use_z or abs(z - z_ground) * scale < 1e-6:
+            return depth
+        v = round(abs(z - z_ground) * scale, 4)
+        if v > 100.0:
+            raise ValueError(
+                f"The drawing puts an electrode {v:g} m from the ground level z = {z_ground:g}. "
+                "If the drawing uses real levels (above a datum), give the ground level; "
+                "otherwise take the depth as typed.")
+        seen.append(v)
+        return v
+
     items, counts = [], dict(conductors=0, rods=0, fences=0, rings=0)
     for kind, g in geo:
-        if kind == "conductor" and g[0] == "path":
+        if kind in ("conductor", "rod") and g[0] == "path":
             pts = [tr(q) for q in g[1]]
-            for a, b in zip(pts[:-1], pts[1:]):
-                if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-6:
-                    items.append(dict(kind="conductor", p1=[a[0], a[1], depth], p2=[b[0], b[1], depth],
-                                      radius=conductor_radius))
+            zz = g[3]
+            for (a, za), (b, zb) in zip(zip(pts[:-1], zz[:-1]), zip(pts[1:], zz[1:])):
+                plan = math.hypot(b[0] - a[0], b[1] - a[1])
+                dz = abs(zb - za) * scale
+                if use_z and plan <= 1e-6 and dz > 1e-6:
+                    # a vertical line: a rod with its own top depth and length
+                    top = min(abs(za - z_ground), abs(zb - z_ground)) * scale
+                    if (za - z_ground) * (zb - z_ground) < 0:
+                        raise ValueError("A vertical line crosses the ground level of the drawing; "
+                                         "check the ground level z.")
+                    if top > 100.0:
+                        dep(za)                                   # raises with the explanation
+                    seen.extend([round(top, 4), round(top + dz, 4)])
+                    items.append(dict(kind="rod", x=a[0], y=a[1], top_depth=round(top, 4),
+                                      length=round(dz, 4), radius=rod_radius))
+                    counts["rods"] += 1
+                elif kind == "conductor" and plan > 1e-6:
+                    items.append(dict(kind="conductor", p1=[a[0], a[1], dep(za)],
+                                      p2=[b[0], b[1], dep(zb)], radius=conductor_radius))
                     counts["conductors"] += 1
         elif kind == "conductor" and g[0] == "circle" and g[2] * scale >= ring_min_radius:
             c = tr(g[1])
-            items.append(dict(kind="ring", cx=c[0], cy=c[1], r=round(g[2] * scale, 4), depth=depth,
+            items.append(dict(kind="ring", cx=c[0], cy=c[1], r=round(g[2] * scale, 4), depth=dep(g[3]),
                               radius=conductor_radius, n_sides=32))
             counts["rings"] += 1
         elif kind == "rod" and g[0] in ("point", "circle"):
             c = tr(g[1])
-            items.append(dict(kind="rod", x=c[0], y=c[1], top_depth=depth, length=rod_length,
+            items.append(dict(kind="rod", x=c[0], y=c[1], top_depth=dep(g[3]), length=rod_length,
                               radius=rod_radius))
             counts["rods"] += 1
         elif kind == "fence" and g[0] == "path":
@@ -396,4 +533,6 @@ def to_items(text, mapping: dict, depth: float = 0.6, conductor_radius: float = 
                          "(lines and polylines for conductors and fences, points, "
                          "circles or blocks for rods).")
     return dict(items=items, counts=counts, scale=scale, origin=[ox, oy],
-                unit=UNIT_NAME.get(d["insunits"], "unitless"))
+                unit=UNIT_NAME.get(d["insunits"], "unitless"), depth_from=depth_from,
+                z_ground=z_ground, from_z=len(seen),
+                depth_range=[min(seen), max(seen)] if seen else None)

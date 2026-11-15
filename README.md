@@ -29,7 +29,7 @@ entirely inside your browser with no installation at all.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/validation-560%20tests-brightgreen.svg)](#11-validation-and-tests)
+[![Tests](https://img.shields.io/badge/validation-590%20tests-brightgreen.svg)](#11-validation-and-tests)
 
 ---
 
@@ -305,7 +305,8 @@ What else the numerical page does:
   Grids 4 and 5 are reproduced within 1.5 % and 2.5 % of the reference programs.
 - **Concrete foundations.** *Pier / pile* and *Strip footing* elements: the bar cage in a
   concrete shell of the given resistivity (Fagan and Lee's table within 3 %).
-- **Plates.** Horizontal or vertical rectangular plates — earth plates, or a raft's
+- **Plates.** Horizontal or vertical rectangular plates, and horizontal plates with a stepped
+  outline cut into rectangles — earth plates, or a raft's
   reinforcement as one sheet — cut into edge-graded strips; within 0.3 % of an exact plate
   solution, always slightly high (1.9.0).
 - **Transferred potential.** A bare or coated pipe or wire leaving the station is solved
@@ -409,8 +410,8 @@ grid optimisation, the fall-of-potential test, induction, and IEC 62305-2 and -4
 ## 11. Validation and tests
 
 ```bash
-python -m unittest discover -s tests -v      # 560 tests
-python -m pytest tests                       # the same suite; pytest lists 567 items
+python -m unittest discover -s tests -v      # 590 tests
+python -m pytest tests                       # the same suite; pytest lists 597 items
 python audit.py                              # 54 independent re-derivations of the formulas
 ```
 
@@ -451,8 +452,9 @@ grid the numerical corner-mesh touch voltage is **931 V** against the closed-for
 
 ### Change history
 
-Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.11.1, hardens the
-local server, verifies the integrity of the online version's downloads and changes no result.
+Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.12.0, adds the
+gD, gN and gK fuse classes, depths, ellipses and splines from a DXF drawing, plates with a
+stepped outline and the thunderstorm-warning footnote of Table E.3.
 
 ## 12. Running it online
 
@@ -484,9 +486,12 @@ version, which needs no connection.
   grid node nearest to it). Fences follow any outline (typed as x,y corners or imported from a
   DXF). Insulated sections and gates are entered as several open fence outlines, each its
   own network (a gate leaf is taken with the section it hangs on).
-- DXF import reads ASCII and binary DXF (not DWG) and takes plan geometry: lines,
-  polylines (arcs as 15° chords), circles, points and block insertions. Depth, rod length and
-  radii are set on import, not read from the drawing.
+- DXF import reads ASCII and binary DXF (not DWG): lines, polylines, arcs and ellipses (as
+  15° chords), splines (eight chords per knot span), circles, points and block insertions.
+  The depth is the one given on import or, from 1.12.0, the level (z) of each point in a 3D
+  drawing, where a vertical line is a rod with its own top depth and length; entities with an
+  extrusion direction other than +z are read as drawn in the plan. Radii, and the length of
+  rods drawn as points, are set on import, not read from the drawing.
 - Soil is horizontally layered, or two uniform soils side by side across one vertical plane;
   the two are not combined (layers on either side of a boundary, or several boundaries), and
   the seasonal and soil-uncertainty studies, the non-equipotential solution and the
@@ -528,13 +533,17 @@ version, which needs no connection.
 - The risk assessment follows IEC 62305-2:2024 with the typical values of its annexes;
   P_SPD values better than LPL I (S2, S4) are entered as a number, and the losses to the
   surroundings (Annex E, from 1.9.5) use the annex's typical values for one scenario per
-  structure; footnote g of Table E.3 (a reduction with a thunderstorm warning system inside the
-  site fence) is not applied, which errs on the safe side. The SPD energy-coordination distances are the usual
+  structure. Footnote g of Table E.3 (a reduction of L_F1E and L_O1E with a thunderstorm
+  warning system, for damage that stays inside the site fence) is optional from 1.12.0 and off
+  by default, which errs on the safe side: the footnote prints the factor as (1 − P_TWS),
+  while Annex B defines P_TWS as the probability that the system does not detect the event
+  and multiplies every other risk by P_TWS itself, so both readings are offered. The SPD energy-coordination distances are the usual
   guidance values; the manufacturer's data take precedence.
 - Plates (1.9.0) are thin rectangles solved by the main numerical solver and its studies, with
   the soil on both faces; a raft's concrete is taken as soil, and its reinforcement as a solid
-  sheet (within about 1 % of the bars entered one by one). Plates of other shapes are entered
-  as several rectangles.
+  sheet (within about 1 % of the bars entered one by one). A plate with a stepped outline
+  (L, T, U, cross) is cut into rectangles automatically (1.12.0); slanted or curved plates and
+  plates with holes are entered as several rectangles or outlines.
 - Lightning response: thin wires; foundations are concrete cylinders (plates, rafts and blocks
   are not modelled, nor is breakdown of the concrete); an electrode larger than the segment
   limit (800) is meshed fine at the injection and coarser away from it (1.9.3, within 0.1 % of
@@ -544,8 +553,10 @@ version, which needs no connection.
   impedance is 5–16 % above Grcev's (conservative).
 - Fuses: the IEC 60269 gates give a current that operates every compliant fuse-link, which is
   safe but on the high side; enter the manufacturer's time–current curve for a tight answer.
-  The gates of IEC 60269-3 system D (Italian cylindrical) and of the gD, gN and gK classes of
-  Part 2 are not included.
+  The gD and gN gates of IEC 60269-2 start at 15 A in fuse system H (smaller ratings are
+  under consideration in the standard), and fuse system C of IEC 60269-3 (BS 88-3) has no
+  gates below 16 A, only the zones of its figures: use the BS 7671 tables there. The pin-type
+  fuses of system E (two gate points only) are not included.
 - See [`DISCLAIMER.md`](DISCLAIMER.md).
 
 ## 14. Troubleshooting

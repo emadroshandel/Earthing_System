@@ -153,13 +153,46 @@ LE2 = {"explosion": (0.5, 0.05), "thermal": (0.1, 0.01), "toxic": (0.5, 0.05),
        "soil": (0.2, 0.02), "water": (0.5, 0.05), "radioactive": (1.0, 0.1)}
 
 
-def surroundings_losses(sur: dict | None) -> dict | None:
+# Footnote g of Table E.3 (1.12.0): with a thunderstorm warning system the
+# values of L_F1E and L_O1E *inside the site fence* are reduced.  The footnote
+# prints the factor as (1 − P_TWS).  Everywhere else in the standard P_TWS is
+# the probability that the TWS does *not* detect the event (B.2, B.3, B.10 to
+# B.13; 1 without a TWS) and the risk is multiplied by P_TWS itself, so that
+# a better system (smaller P_TWS) gives the larger reduction; (1 − P_TWS)
+# does the opposite.  Both readings are offered and neither is applied unless
+# asked for:  "off" (default, the safe side), "ptws" (× P_TWS, consistent
+# with Annex B) and "printed" (× (1 − P_TWS), the footnote as printed).
+TWS_FENCE = ("off", "ptws", "printed")
+
+
+def _tws_mode(mode):
+    mode = "off" if mode in (None, "", False) else "ptws" if mode is True else str(mode)
+    if mode not in TWS_FENCE:
+        raise ValueError(f"Unknown TWS option '{mode}'. Use one of: {', '.join(TWS_FENCE)}.")
+    return mode
+
+
+def tws_fence_factor(mode, ptws, spreading):
+    """Factor on L_F1E and L_O1E for a TWS, footnote g of Table E.3: 1 unless
+    a TWS exists (P_TWS < 1), the damage remains inside the site fence and
+    one of the two readings is chosen."""
+    mode = _tws_mode(mode)
+    ptws = float(ptws)
+    if not 0.0 <= ptws <= 1.0:
+        raise ValueError("P_TWS lies between 0 and 1.")
+    if mode == "off" or spreading or ptws >= 1.0:
+        return 1.0
+    return ptws if mode == "ptws" else 1.0 - ptws
+
+
+def surroundings_losses(sur: dict | None, ptws: float = 1.0) -> dict | None:
     """The losses of Annex E for one zone's damage to the surroundings, or
     None when the zone cannot harm them.  `sur`: scenario (Tables E.3/E.4),
     spreading (beyond the site fence or not), area (Table E.2) or PPE,
     internal (whether a failure of internal systems can cause it; else only
-    fire and explosion, R_B and R_V, count), and any of LF1E, LO1E, LF2E,
-    LO2E to replace the table values."""
+    fire and explosion, R_B and R_V, count), any of LF1E, LO1E, LF2E,
+    LO2E to replace the table values, and tws (footnote g of Table E.3, see
+    TWS_FENCE) with the structure's P_TWS."""
     if not sur:
         return None
     scen = sur.get("scenario")
@@ -173,6 +206,10 @@ def surroundings_losses(sur: dict | None) -> dict | None:
         lf1 = lo1 = lf2 = lo2 = 0.0
     out = dict(LF1E=float(sur.get("LF1E", lf1)), LO1E=float(sur.get("LO1E", lo1)),
                LF2E=float(sur.get("LF2E", lf2)), LO2E=float(sur.get("LO2E", lo2)))
+    spreading = bool(sur.get("spreading", True))
+    f_tws = tws_fence_factor(sur.get("tws"), ptws, spreading)
+    out["LF1E"] *= f_tws
+    out["LO1E"] *= f_tws
     if not sur.get("internal", False):
         out["LO1E"] = out["LO2E"] = 0.0
     ppe = sur.get("PPE")
@@ -182,8 +219,9 @@ def surroundings_losses(sur: dict | None) -> dict | None:
         raise ValueError("t_zE/8760 lies between 0 and 1.")
     if any(v < 0 for v in out.values()):
         raise ValueError("The losses to the surroundings cannot be negative.")
-    out.update(scenario=scen or "custom", spreading=bool(sur.get("spreading", True)),
-               internal=bool(sur.get("internal", False)))
+    out.update(scenario=scen or "custom", spreading=spreading,
+               internal=bool(sur.get("internal", False)), tws_factor=f_tws,
+               tws=_tws_mode(sur.get("tws")))
     return out
 
 
@@ -417,7 +455,7 @@ def assess(p: dict, lps: str | None = None, spd: str | None = None, eb: str | No
             rm = r_M(uw_min)
             AM = 2 * rm * (L + W) + math.pi * rm ** 2
             NM = NSG / k * AM * 1e-6
-        sur = surroundings_losses(z.get("surroundings"))
+        sur = surroundings_losses(z.get("surroundings"), ptws)
         if sur:
             ppe, lf1e, lo1e = sur["PPE"], sur["LF1E"], sur["LO1E"]
             lf2e, lo2e = sur["LF2E"], sur["LO2E"]
