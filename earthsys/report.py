@@ -25,6 +25,7 @@ supplied by the user interface as PNG data URIs.
 from __future__ import annotations
 
 import html
+import re
 import math
 from datetime import datetime
 
@@ -292,6 +293,9 @@ LABELS_FA = {
     "Fence touch voltage, outside": "ولتاژ تماس حصار، بیرون",
     "Grid-to-fence transfer voltage": "ولتاژ انتقالی شبکه به حصار",
     "Largest touch voltage along the route": "بیشترین ولتاژ تماس در طول مسیر",
+    "Induced voltage along the route": "ولتاژ القایی در طول مسیر",
+    "Screening factor of the shield wires": "ضریب حفاظتی سیم‌های محافظ",
+    "Thunderstorm warning system, inside the site fence": "سامانه هشدار توفان تندری، داخل حصار سایت",
     "Fence own resistance": "مقاومت زمین حصار",
     "Transferred potential at the far end": "پتانسیل انتقالی در انتهای دور",
     "Far-end metal potential": "پتانسیل فلز در انتهای دور",
@@ -312,6 +316,71 @@ LABELS_FA = {
     "Earthing resistance \u2264 10 \u03a9 (recommended)":
         "مقاومت زمین ≤ ۱۰ اهم (توصیه‌شده)",
 }
+# 1.13.1: the labels that had no Persian, and the labels that carry a name or
+# a number (a zone, a traverse, an air termination) through patterns
+LABELS_FA.update({
+    "Air terminations": "صاعقه‌گیرها",
+    "BS 7430 9.5.7 cross-check": "صحت‌سنجی با BS 7430 بند 9.5.7",
+    "Backfill resistivity": "مقاومت ویژه ماده پرکننده",
+    "Current density at the backfill boundary": "چگالی جریان در مرز ماده پرکننده",
+    "Current density at the metal": "چگالی جریان روی سطح فلز",
+    "Down-conductors": "هادی‌های نزولی",
+    "Electrode in its pit": "الکترود درون چاه ارت",
+    "Electrode size": "ابعاد الکترود",
+    "Electrode without backfill": "الکترود بدون ماده پرکننده",
+    "Group resistance": "مقاومت گروه الکترودها",
+    "Group resistance, dry season": "مقاومت گروه الکترودها در فصل خشک",
+    "Impulse-impedance factor, first / subsequent stroke": "ضریب امپدانس ضربه، ضربه اول / بعدی",
+    "Inspection housing": "دریچه بازدید",
+    "Lowest metal potential / feed": "کمترین پتانسیل فلز نسبت به محل تزریق",
+    "Mesh conductor length": "طول هادی شبکه",
+    "Mesh size for the class": "ابعاد شبکه برای سطح حفاظت",
+    "One pit, dry season": "یک چاه ارت در فصل خشک",
+    "Pits in a line": "چاه‌های ارت در یک ردیف",
+    "Pits needed for the target (dry season)": "تعداد چاه لازم برای مقدار هدف (فصل خشک)",
+    "Plan coverage of the protected plane": "پوشش صفحه حفاظت‌شده در پلان",
+    "Points left exposed": "نقاط حفاظت‌نشده",
+    "Protected reference plane": "صفحه مرجع حفاظت‌شده",
+    "Re-service the pit above": "آستانه سرویس مجدد چاه ارت",
+    "Resistor current": "جریان مقاومت نقطه خنثی",
+    "Rolling sphere radius": "شعاع کره غلتان",
+    "Step voltage, estimated converged": "ولتاژ گام، برآورد مقدار همگرا",
+    "Total earth-fault current": "جریان کل خطای زمین",
+    "Touch voltage, estimated converged": "ولتاژ تماس، برآورد مقدار همگرا",
+})
+
+# (pattern, Persian with the groups put back); a group named `lab` is itself
+# a label and is translated
+_PATTERNS_FA = [(re.compile(a), b) for a, b in (
+    (r"^Traverse (?P<x>.+)$", "مسیر اندازه‌گیری {x}"),
+    (r"^(?P<lab>.+), 5 % / median / 95 %$", "{lab}، ۵٪ / میانه / ۹۵٪"),
+    (r"^Risk R, zone (?P<x>.+)$", "ریسک R، ناحیه {x}"),
+    (r"^Effective radius — (?P<x>.+)$", "شعاع مؤثر — {x}"),
+    (r"^Termination (?P<x>\d+): tip height$", "صاعقه‌گیر {x}: ارتفاع نوک"),
+    (r"^Termination (?P<x>\d+): above the protected plane$", "صاعقه‌گیر {x}: ارتفاع از صفحه حفاظت‌شده"),
+    (r"^Termination (?P<x>\d+): protected radius$", "صاعقه‌گیر {x}: شعاع حفاظت"),
+    (r"^Termination (?P<x>\d+): protective angle$", "صاعقه‌گیر {x}: زاویه حفاظت"),
+    (r"^Span (?P<x>\d+): spacing$", "دهانه {x}: فاصله"),
+    (r"^Span (?P<x>\d+): sphere penetration$", "دهانه {x}: نفوذ کره"),
+    (r"^Span (?P<x>\d+): protected height at mid-span$", "دهانه {x}: ارتفاع حفاظت‌شده در وسط دهانه"),
+)]
+
+
+def label_fa(label: str) -> str:
+    """Persian for a report label: the table, then the patterns for labels
+    that carry a name or a number; the label itself when neither has it."""
+    if label in LABELS_FA:
+        return LABELS_FA[label]
+    for rx, out in _PATTERNS_FA:
+        m = rx.match(label)
+        if m:
+            g = m.groupdict()
+            if "lab" in g:
+                g["lab"] = LABELS_FA.get(g["lab"], g["lab"])
+            return out.format(**g)
+    return label
+
+
 T["fa"]["L"] = LABELS_FA
 T["en"]["L"] = {}
 
@@ -404,12 +473,15 @@ def _fmt(v, nd=3):
 
 
 def _row(t, label, symbol, value, unit="", source=""):
-    lab = t.get("L", {}).get(label, label)
+    lab = label_fa(label) if t.get("L") is LABELS_FA else t.get("L", {}).get(label, label)
+    # symbol and source can carry text from the project (a zone or line name,
+    # a choice typed into a saved file), so they are escaped like the rest
+    # (1.13.1; they were written as given)
     return (f"<tr><td>{html.escape(str(lab))}</td>"
-            f"<td>{symbol}</td>"
+            f"<td>{html.escape(str(symbol), quote=False)}</td>"
             f"<td class='num'>{_fmt(value)}</td>"
             f"<td><bdi>{html.escape(str(unit))}</bdi></td>"
-            f"<td><bdi>{source}</bdi></td></tr>")
+            f"<td><bdi>{html.escape(str(source), quote=False)}</bdi></td></tr>")
 
 
 def _table(t, rows):
@@ -476,12 +548,23 @@ def _why_block(t, c, ok):
     return f"<div class='why'>{''.join(parts)}</div>" if parts else ""
 
 
+_FIGURE_DATA = re.compile(r"^data:image/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$")
+
+
 def _figures(t, figures):
     if not figures:
         return ""
     out = [f"<h2>{t['figures']}</h2>"]
-    for i, f in enumerate(figures, 1):
-        src = f.get("data", "")
+    i = 0
+    for f in figures:
+        if not isinstance(f, dict):
+            continue
+        # only an embedded picture is written into the report: anything else
+        # in a saved file is left out, not placed in the page (1.13.1)
+        src = str(f.get("data", ""))
+        if not _FIGURE_DATA.match(src):
+            continue
+        i += 1
         cap = html.escape(str(f.get("caption", "")))
         out.append(f"<div class='fig'><img src='{src}' alt='figure {i}'>"
                    f"<div class='cap'><bdi>{t['figure']} {i} — {cap}</bdi></div></div>")
@@ -760,6 +843,17 @@ def _sec_bem(t, d):
                  + ("solved with the station" if tr.get("model") == "coupled"
                     else "one-way lossy-line model")),
         ]
+        ind = tr.get("induced") or {}
+        if ind:                                  # induction from a faulted line (1.13.1)
+            rows.append(_row(t, "Induced voltage along the route", "E", ind.get("emf_total"), "V",
+                             f"up to {_fmt(ind.get('emf_per_km'))} V/km; earth-return current "
+                             f"{_fmt(ind.get('I_A'))} A (Carson)"))
+            sc = ind.get("screening") or {}
+            if sc:
+                rows.append(_row(t, "Screening factor of the shield wires", "k", sc.get("k_abs"), "",
+                                 f"{sc.get('n_wires')} shield wire(s); {_fmt(sc.get('I_earth'))} A of "
+                                 f"{_fmt(sc.get('I_line'))} A in the line returns through the earth "
+                                 f"(k = 1 − z_m/z_s, ITU-T K.26)"))
         cf = tr.get("circuit_field") or {}
         if cf and not cf.get("skipped"):
             rows.append(_row(t, "Circuit-field check: largest touch voltage", "U_T,cf",
@@ -822,7 +916,7 @@ def _sec_governing(t, g):
             src += f" ({q['detail']})"
         if q.get("source") != "base" and q.get("base"):
             src += f"; {L.get('plain solution', 'plain solution')} {_fmt(q['base'])} {unit}"
-        rows.append(_row(t, lab, sym, q.get("value"), unit, html.escape(src)))
+        rows.append(_row(t, lab, sym, q.get("value"), unit, src))
     title = L.get("Governing values", "Governing values")
     return (f"<h3>{html.escape(title)}</h3>{_table(t, rows)}"
             f"{_checks_table(t, g.get('checks', []), g.get('note'))}")
@@ -975,10 +1069,14 @@ def _sec_studies(t, data):
                              "R_T = 10⁻⁵" + (f"; F = {_fmt(z.get('F'))} /yr against F_T = {_fmt(z.get('FT'))}"
                                              if z.get("FT") and z.get("systems") else "")
                              + (f"; of which surroundings (Annex E) {_fmt(z.get('RE'))}"
-                                if z.get("surroundings") else "")
-                             + (f"; L_F1E, L_O1E × {_fmt((z.get('surroundings') or {}).get('tws_factor'))}"
-                                " (TWS, Table E.3 footnote g)"
-                                if (z.get("surroundings") or {}).get("tws_factor", 1.0) != 1.0 else "")))
+                                if z.get("surroundings") else "")))
+            sur = z.get("surroundings") or {}
+            if sur.get("tws_factor", 1.0) != 1.0:
+                # a row of its own, so that its label is translated (1.13.1)
+                rows.append(_row(t, "Thunderstorm warning system, inside the site fence",
+                                 "L_F1E, L_O1E ×", sur.get("tws_factor"), "",
+                                 f"zone {z.get('name')}; IEC 62305-2 Table E.3 footnote g, "
+                                 + ("× P_TWS" if sur.get("tws") == "ptws" else "× (1 − P_TWS) as printed")))
         if c:
             rows.append(_row(t, "Protection found" if rk.get("choice") else "Closest protection",
                              "LPS / bonding / SPD", f"{c.get('lps')} / {c.get('eb')} / {c.get('spd')}", "",

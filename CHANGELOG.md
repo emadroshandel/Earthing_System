@@ -3,10 +3,37 @@
 What changed in each version of Earthing System, newest first. Version numbers in the source
 comments and in the test file names (`tests/test_v187_…`) refer to these entries.
 
+## 1.13.1
+
+1. **Report: text from a project file is always escaped.** The symbol and source columns of
+   the report's tables were written as given. They can carry text from the project — a zone
+   or line name, a choice stored in a saved file — so a crafted project file could place
+   markup, and with it script, in the report shown inside the application. Both columns are
+   now escaped like the rest, and a figure is written into the report only if it is an
+   embedded PNG, JPEG, GIF or WebP picture. A test replaces every text of a full saved project
+   by markup and checks that none of it arrives as markup, in English and in Persian. The
+   interface itself was checked the same way (every page, with such a file imported) and
+   needed no change.
+2. **Report: new rows.** The induced voltage along a route and the screening factor of the
+   shield wires are reported with the transferred potential, and the thunderstorm-warning
+   factor of Table E.3 has a row of its own; all three have Persian labels.
+3. **DXF import: entities drawn in a plane of their own.** Arcs, circles, 2D polylines and
+   block insertions carry an extrusion direction; when it is not +z — most often (0, 0, −1),
+   left by mirroring — their coordinates are brought into the drawing's axes by DXF's
+   arbitrary axis algorithm. A mirrored arc was previously read on the wrong side. Ellipses
+   take their minor axis from the same direction. Checked against the ezdxf library to
+   machine precision for six directions.
+4. **Plates with openings.** "Plate of another shape" takes openings inside the outline — a
+   pit, a lift shaft — each with square corners; the plate is cut into rectangles round them.
+   The two ways of cutting the same plate agree within 0.2 % on its resistance.
+5. **README.** The opening describes what the application does today.
+
+16 new tests (`tests/test_v1131_report_dxf_plates.py`).
+
 ## 1.13.0
 
-Three more of the limitations listed in the README are eased. No existing result changes;
-the IEEE 80 page gains one applicability note for L- and T-shaped grids.
+Shield-wire screening for induction, soil layers with their own behaviour in the lightning
+response, and a direct check of L- and T-shaped grids. No existing result changes.
 
 1. **Induction: screening by the shield wires of the faulted line.** On the transferred-
    potential page the shield wires of the faulted line can be entered (one or two; resistance,
@@ -28,19 +55,13 @@ the IEEE 80 page gains one applicability note for L- and T-shaped grids.
    solver and solves it. For an irregular outline the button opens the numerical page and its
    DXF import.
 
-Not done: several bond points on a fence (limitation 3). A fence rail above ground is
-coupled inductively to the grid conductors below it, and at 50 Hz that coupling is as large
-as the rail's own impedance; the circuit-field model has no conductors in the air, and a
-lumped rail impedance without the coupling would give bond currents wrong by tens of per
-cent. It needs above-ground conductors in the solver and a reference case to validate
-against.
-
 13 new tests (`tests/test_v1130_limits.py`).
 
 ## 1.12.0
 
-Four of the limitations listed in the README are removed. Results of existing projects are
-unchanged, with one exception named under 1.
+New fuse classes, depths and curves from DXF drawings, plates with a stepped outline and the
+thunderstorm-warning footnote of Table E.3. Results of existing projects are unchanged, with
+one exception named under 1.
 
 1. **Fuses: the gD, gN and gK classes, and fuse system D.** The gates of IEC 60269-2:2013
    +A1:2016 are added, as fuse systems to choose in place of gG: gD (time-delay) and gN

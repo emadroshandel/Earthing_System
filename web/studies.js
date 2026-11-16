@@ -589,7 +589,7 @@ window.esRefreshGoverning = async function () {
   }
   /* 1.12.0: a plate with a stepped outline, cut into rectangles */
   if ($('#plAdd')) $('#plAdd').onclick = e => run(e.target, async () => {
-    const d = await api('/api/plate/outline', { outline: V('plOutline'), depth: N('plDepth', 0.6), strips: N('plStrips', 0) });
+    const d = await api('/api/plate/outline', { outline: V('plOutline'), holes: $('#plHoles') ? V('plHoles') : '', depth: N('plDepth', 0.6), strips: N('plStrips', 0) });
     d.items.forEach(it => BEM_ITEMS.push(it));
     renderBem();
     $('#plOut').innerHTML = `<div class="note info">Added ${d.rectangles} plate${d.rectangles > 1 ? 's' : ''} filling the outline, ${fmt(d.area)} m² in all.</div>`;

@@ -2,23 +2,30 @@
 
 **Earthing (grounding) system design for homes, buildings, substations and power plants.**
 
-Implements IEEE Std 80-2013, IEC 60364-4-41 / -5-54, IEC 62305-2/-3/-4:2024, IEC 60909-0 and
-IEEE Std 142, adds a boundary-element numerical solver for arbitrary electrode geometry in
-uniform or layered soil (up to four layers) or two soils across a vertical boundary — sized
-for power-plant grids of tens of thousands of segments — with fences and other separate metal,
-concrete foundations, transferred potential along pipes, rails and cable screens, and the
-frequency-domain lightning response of any electrode — explains *why* every compliance
-criterion passed or failed, and produces a printable design report in English or Persian.
-Version 1.8 states how accurate the numerical answer is (refinement at conductor ends and a
-convergence check), drops the equipotential assumption for large grids, carries the soil
-model's uncertainty and its seasonal changes through to the touch and step voltages,
-optimises the grid, plans and interprets the fall-of-potential test, solves the shield-wire
-ladder for the split factor along the line, and adds the IEC 62305-2:2024 risk management
-(risk R and frequency of damage F, zone by zone) and IEC 62305-4:2024 surge protection. Version 1.3 places the design in
-the wider standards landscape: BS EN 50522, ENA EG-0/EG-1 and AS 2067 touch-voltage criteria,
-CIGRE TB 781 frequency-dependent soil, and the codes for renewables, pipelines, HVDC
-electrodes, data centres, telecommunications and fault-current distribution
-(`earthsys/standards.py`, §17).
+One application for the whole earthing design, from the soil survey to the construction
+drawings. It implements IEEE Std 80-2013, IEC 60364-4-41 and -5-54, IEC 62305-2, -3 and
+-4:2024, IEC 60909-0 and IEEE Std 142, shows every intermediate quantity with the clause it
+comes from, explains *why* each compliance criterion passed or failed, and produces a
+printable design report in English or Persian.
+
+- **Soil, fault current and conductors.** Two- to four-layer soil models fitted to field
+  measurements with their uncertainty; the earth-fault current and its split between the grid,
+  shield wires and cable sheaths; conductor, protective-conductor and bonding sizes.
+- **Substation grids.** The full IEEE 80 procedure, with the touch-voltage criteria of
+  BS EN 50522, ENA EG-0/EG-1 and AS 2067 alongside.
+- **Any geometry.** A boundary-element solver for conductors, rods, rings, plates and concrete
+  foundations in uniform or layered soil, or two soils across a vertical boundary, sized for
+  power-plant grids of tens of thousands of segments. It states its own accuracy, solves large
+  grids without the equipotential assumption, and covers fences, transferred potential along
+  pipes, rails and cable screens, seasonal and soil-uncertainty studies, grid optimisation and
+  the fall-of-potential test.
+- **Buildings and homes.** TN, TT and IT installations to IEC 60364 and BS 7671, with fuse and
+  circuit-breaker disconnection, earth electrodes and earth pits.
+- **Lightning.** Risk management to IEC 62305-2, air termination and down-conductors to
+  IEC 62305-3, surge protection to IEC 62305-4, and the frequency-domain response of any
+  electrode with frequency-dependent soil (CIGRE TB 781) and soil ionisation.
+- **Drawings.** A construction drawing set as PDF, DXF and SVG, and import of site layouts
+  from DXF.
 
 Runs three ways from the same code: a local desktop window, a local browser application, or
 entirely inside your browser with no installation at all.
@@ -29,7 +36,7 @@ entirely inside your browser with no installation at all.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/validation-603%20tests-brightgreen.svg)](#11-validation-and-tests)
+[![Tests](https://img.shields.io/badge/validation-619%20tests-brightgreen.svg)](#11-validation-and-tests)
 
 ---
 
@@ -195,7 +202,7 @@ every page at desktop and phone widths, in both themes:
 | 3 | Conductor sizing | IEEE 80 Eq. (37), IEC 60364-5-54 | Minimum area by both methods, joint temperature limits, PE and bonding sizes, minimum buried sizes |
 | 4 | Substation grid | IEEE Std 80-2013 | Tolerable touch/step voltages, R_g by Sverak **and** Schwarz, GPR, E_m, E_s, and an auto-refinement search |
 | 5 | Numerical solver | Boundary-element method; IEEE 80 §17.3; IEEE 81 §8; electromagnetic model | Arbitrary geometry — wires, rods, rings, plates — in uniform or layered soil (up to four layers), typed in or imported from a DXF site drawing; surface potential field, touch/step maps (touch zones where equipment stands), per-segment leakage current; refinement at conductor ends, automatic refinement at the worst points and a convergence check; governing values that take the worst of the solution and every study as the verdict; a non-equipotential solution with the conductors' own impedance, fences included, solved in two scales for large plants; seasonal and Monte Carlo (Latin hypercube) soil studies with confidence intervals; grid optimisation with unequal spacing; fall-of-potential test planning and interpretation; fences and other separate metal (bonded or floating) with their own touch voltages; concrete piers and strip footings; transferred potential along straight or bent routes (bare and coated conductors solved with the station), with induction from a faulted line on any route (parallel, oblique or crossing); harmonic impedance and lightning potential rise, with layered soil, soil ionisation and frequency-dependent soil |
-| 6 | Buildings & homes | IEC 60364-4-41 / -5-54, BS 7430, IEC 60269 | Electrode resistances, R_A, Z_s, disconnection time, RCD selection, TN / TT / IT; fuses from BS 7671's tables, the IEC 60269 gates (gG, gM, aM, the fuse systems of Parts 2 and 3) or the manufacturer's time–current curve, with the operating time at the fault current; earth pits (backfilled electrodes, solved numerically) |
+| 6 | Buildings & homes | IEC 60364-4-41 / -5-54, BS 7430, IEC 60269 | Electrode resistances, R_A, Z_s, disconnection time, RCD selection, TN / TT / IT; fuses from BS 7671's tables, the IEC 60269 gates (gG, gM, aM, gD, gN, gK and the fuse systems of Parts 2 and 3) or the manufacturer's time–current curve, with the operating time at the fault current; earth pits (backfilled electrodes, solved numerically) |
 | 7 | Lightning earth | IEC 62305-2, -3, -4 (2024) | Risk R = R_L1 + R_L2 and frequency of damage F of internal systems, zone by zone, with incoming lines in sections; the least LPS class, entrance bonding SPDs and coordinated SPDs that meet R_T and F_T; SPD current share, lead drop 0.1·I_SPD per metre, the protection rules of IEC 62305-4:2024 Annex C and the simplified I_imp per protection mode; LPS class data, l₁, Type A / Type B termination, down-conductors, separation distance s, and the behaviour under the impulse: effective length L_eff = k(ρT)^0.5, effective area of a meshed system by three published expressions, centre versus corner injection, and the impulse coefficient A = Z/R that says by how much a measured resistance understates the potential rise |
 | 8 | Air termination | IEC 62305-3 Annex A | Rolling sphere rolled numerically over the structure, protected radius r_p, sphere penetration between terminations, maximum span, roof-field and roof-edge checks, plan coverage, protective angle and mesh methods |
 | 9 | System grounding | IEEE 142, IEEE C62.92 | Method selection, NER sizing, charging current, effectively-grounded test |
@@ -410,8 +417,8 @@ grid optimisation, the fall-of-potential test, induction, and IEC 62305-2 and -4
 ## 11. Validation and tests
 
 ```bash
-python -m unittest discover -s tests -v      # 603 tests
-python -m pytest tests                       # the same suite; pytest lists 610 items
+python -m unittest discover -s tests -v      # 619 tests
+python -m pytest tests                       # the same suite; pytest lists 626 items
 python audit.py                              # 54 independent re-derivations of the formulas
 ```
 
@@ -452,10 +459,9 @@ grid the numerical corner-mesh touch voltage is **931 V** against the closed-for
 
 ### Change history
 
-Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.13.0, adds the
-screening factor of a faulted line's shield wires, a frequency dependence of its own for each
-soil layer in the lightning response, and a direct check of L- and T-shaped grids with the
-numerical solver.
+Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.13.1, closes a
+gap in the report (text from a project file is now always escaped), reads DXF entities drawn
+in a plane of their own, and takes plates with openings.
 
 ## 12. Running it online
 
@@ -476,10 +482,8 @@ version, which needs no connection.
 
 - The closed-form IEEE 80 equations assume uniform soil and uniform current leakage. For an
   L-, T- or irregular grid they take the true area, perimeter and conductor length (the
-  shape factors n_c and n_d of Eq. (91)–(93)), but they remain approximations. From 1.13.0
-  the grid page says so with the result and offers one button that sends the evaluated L or T
-  layout to the numerical solver and solves it; for a genuinely irregular outline it opens the
-  numerical page, where the real geometry is entered or imported from a DXF drawing.
+  shape factors n_c and n_d of Eq. (91)–(93)), but they remain approximations; the numerical
+  solver, which takes the real geometry, is the check.
 - At most four soil layers. A fifth is left to the residuals, and the middle layers' ρ and h
   are often fixed only in combination (the result says which); layered solver runs take up
   to twice as long as uniform ones.
@@ -489,12 +493,9 @@ version, which needs no connection.
   grid node nearest to it). Fences follow any outline (typed as x,y corners or imported from a
   DXF). Insulated sections and gates are entered as several open fence outlines, each its
   own network (a gate leaf is taken with the section it hangs on).
-- DXF import reads ASCII and binary DXF (not DWG): lines, polylines, arcs and ellipses (as
-  15° chords), splines (eight chords per knot span), circles, points and block insertions.
-  The depth is the one given on import or, from 1.12.0, the level (z) of each point in a 3D
-  drawing, where a vertical line is a rod with its own top depth and length; entities with an
-  extrusion direction other than +z are read as drawn in the plan. Radii, and the length of
-  rods drawn as points, are set on import, not read from the drawing.
+- DXF import does not read DWG files. Curves become chords (15° for arcs and ellipses, eight
+  per knot span for splines). Conductor and rod radii, and the length of a rod drawn as a point, are
+  set on import, not read from the drawing.
 - Soil is horizontally layered, or two uniform soils side by side across one vertical plane;
   the two are not combined (layers on either side of a boundary, or several boundaries), and
   the seasonal and soil-uncertainty studies, the non-equipotential solution and the
@@ -517,11 +518,10 @@ version, which needs no connection.
   uses the one-way line model, in which its own leakage does not change the station's soil
   potential. Induction from the faulted line is computed point by
   point along the route from the nearest point of the line (one earth-return current, no
-  current change along the line). The shield wires of the faulted line can be entered
-  (1.13.0): the earth-return current is then k = 1 − z_m/z_s times the line current, which
-  holds away from the ends of the line; within a few spans of the faulted tower or a station
-  take the earth-return current from the shield-wire ladder instead; the angle of k is not
-  carried. The induced part is combined with the conductive part assuming the GPR is in phase
+  current change along the line). The screening factor of the faulted line's shield wires
+  holds away from the ends of the line: within a few spans of the faulted tower or a station
+  take the earth-return current from the shield-wire ladder instead. The angle of the
+  screening factor is not carried, and the induced part is combined with the conductive part assuming the GPR is in phase
   with the fault current.
 - The shield-wire ladder couples the faulted line's shield wires (one or two) and those of
   lines sharing its corridor over the whole route (same tower positions and remote station)
@@ -540,22 +540,19 @@ version, which needs no connection.
 - The risk assessment follows IEC 62305-2:2024 with the typical values of its annexes;
   P_SPD values better than LPL I (S2, S4) are entered as a number, and the losses to the
   surroundings (Annex E, from 1.9.5) use the annex's typical values for one scenario per
-  structure. Footnote g of Table E.3 (a reduction of L_F1E and L_O1E with a thunderstorm
-  warning system, for damage that stays inside the site fence) is optional from 1.12.0 and off
-  by default, which errs on the safe side: the footnote prints the factor as (1 − P_TWS),
-  while Annex B defines P_TWS as the probability that the system does not detect the event
-  and multiplies every other risk by P_TWS itself, so both readings are offered. The SPD energy-coordination distances are the usual
+  structure. Footnote g of Table E.3 (thunderstorm warning system inside the site fence) is
+  ambiguous in the standard: it prints the factor as (1 − P_TWS), while Annex B defines P_TWS
+  as the probability that the system does not detect the event and multiplies every other
+  risk by P_TWS itself. Both readings are offered and neither is applied unless chosen. The SPD energy-coordination distances are the usual
   guidance values; the manufacturer's data take precedence.
 - Plates (1.9.0) are thin rectangles solved by the main numerical solver and its studies, with
   the soil on both faces; a raft's concrete is taken as soil, and its reinforcement as a solid
-  sheet (within about 1 % of the bars entered one by one). A plate with a stepped outline
-  (L, T, U, cross) is cut into rectangles automatically (1.12.0); slanted or curved plates and
-  plates with holes are entered as several rectangles or outlines.
+  sheet (within about 1 % of the bars entered one by one). Slanted or curved plates are
+  entered as several rectangles, and so are openings that are not square-cornered.
 - Lightning response: thin wires; foundations are concrete cylinders (plates, rafts and blocks
   are not modelled, nor is breakdown of the concrete); an electrode larger than the segment
   limit (800) is meshed fine at the injection and coarser away from it (1.9.3, within 0.1 % of
-  a finer mesh on grids up to 400 m); each layer takes the frequency dependence and
-  permittivity given for all or its own (1.13.0); ionisation follows the CIGRE/IEEE formula, recommended for electrodes up to
+  a finer mesh on grids up to 400 m); ionisation follows the CIGRE/IEEE formula, recommended for electrodes up to
   about 30 m, with an uncertain critical field E₀; in 10 Ω·m soil between 1 and 5 MHz the
   impedance is 5–16 % above Grcev's (conservative).
 - Fuses: the IEC 60269 gates give a current that operates every compliant fuse-link, which is

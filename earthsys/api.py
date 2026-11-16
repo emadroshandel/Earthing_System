@@ -32,7 +32,7 @@ import os
 from . import (airterm, bem, dxfimport, earthtest, fuses, governing, hf, layered, powerfreq, risk, spd, studies, transfer, conductor, drawings, earthpit, faultcurrent, iec60364,
                iec62305, ieee80, ieee142, materials, reasoning, report, soil, standards)
 
-APP_VERSION = "1.13.0"
+APP_VERSION = "1.13.1"
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROJECTS = os.path.join(BASE, "projects")
@@ -1522,25 +1522,34 @@ def api_dxf_import(p):
 
 
 def api_plate_outline(p):
-    """Plate items for a plate with a stepped outline — L, T, U … (1.12.0)."""
-    outline = p.get("outline")
-    if isinstance(outline, str):
+    """Plate items for a plate with a stepped outline — L, T, U … (1.12.0) —
+    and openings inside it (1.13.1)."""
+    def corners(text, what):
+        if not isinstance(text, str):
+            return text
         try:
-            outline = [[float(v) for v in q.replace(",", " ").split()]
-                       for q in outline.replace("\n", ";").split(";") if q.strip()]
+            pts = [[float(v) for v in q.replace(",", " ").split()]
+                   for q in text.replace("\n", ";").split(";") if q.strip()]
         except ValueError:
-            raise ValueError("A plate outline is a list of corners written as x,y; x,y; …") from None
-        if any(len(q) != 2 for q in outline):
-            raise ValueError("Every corner of a plate outline is two numbers, x,y.")
+            raise ValueError(f"A {what} is a list of corners written as x,y; x,y; …") from None
+        if any(len(q) != 2 for q in pts):
+            raise ValueError(f"Every corner of a {what} is two numbers, x,y.")
+        return pts
+
+    outline = corners(p.get("outline"), "plate outline")
     if not outline:
         raise ValueError("Give the corners of the plate outline as x,y; x,y; …")
+    holes = p.get("holes")
+    if isinstance(holes, str):                 # openings separated by |
+        holes = [h for h in holes.split("|") if h.strip()]
+    holes = [corners(h, "plate opening") for h in (holes or [])]
     d = p.get("depth", 0.6)
     try:
         d = float(d)
         n = int(float(p.get("strips") or 0))
     except (TypeError, ValueError):
         raise ValueError("Plate depth and strips must be numbers.") from None
-    return bem.plate_outline_items(outline, depth=d, strips=n)
+    return bem.plate_outline_items(outline, depth=d, strips=n, holes=holes)
 
 
 def api_bem_optimise(p):

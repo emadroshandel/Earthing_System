@@ -33,7 +33,9 @@ Arcs, polyline bulges and ellipses are replaced by chords of at most 15°, and
 splines by eight chords per knot span (1.12.0).  The drawing unit comes from
 $INSUNITS (millimetres, centimetres, metres, inches, feet) unless a scale is
 given, and the layout can be moved so that its lower-left corner is the
-origin.
+origin.  Entities drawn with an extrusion direction other than +z (a mirrored
+block, a drawing made on a tilted plane) are brought into the drawing's world
+coordinates by DXF's arbitrary axis algorithm (1.13.1).
 
 Depth (1.12.0).  By default every conductor lies at the burial depth given
 on import and the drawing is read as a plan.  With ``depth_from="z"`` the
@@ -280,7 +282,7 @@ def parse(text) -> dict:
                         lst[-1][1 if code in (20, 21) else 2] = v
                 else:
                     cur["knots" if code == 40 else "weights"].append(v)
-            elif code in (10, 20, 30, 11, 21, 31, 38, 40, 41, 42, 50, 51, 70, 71):
+            elif code in (10, 20, 30, 11, 21, 31, 38, 40, 41, 42, 50, 51, 70, 71, 210, 220, 230):
                 try:
                     cur[code] = float(val)
                 except ValueError:
@@ -328,9 +330,66 @@ def _spline_points(e, per_span=8):
     return out
 
 
+def _ocs_axes(e):
+    """The axes (Ax, Ay, N) of an entity's object coordinate system, or None
+    when its extrusion direction is +z (the usual case).  DXF's arbitrary
+    axis algorithm: with N the unit extrusion direction (groups 210–230),
+    Ax = Wy × N if |Nx| and |Ny| are both below 1/64, else Wz × N, made a
+    unit vector; Ay = N × Ax.  A point (x, y, z) of the entity is then
+    x·Ax + y·Ay + z·N in the drawing's world coordinates (1.13.1)."""
+    n = (e.get(210, 0.0), e.get(220, 0.0), e.get(230, 1.0))
+    ln = math.sqrt(n[0] ** 2 + n[1] ** 2 + n[2] ** 2)
+    if ln < 1e-12:
+        return None
+    n = (n[0] / ln, n[1] / ln, n[2] / ln)
+    if abs(n[0]) < 1e-12 and abs(n[1]) < 1e-12 and n[2] > 0:
+        return None
+    if abs(n[0]) < 1.0 / 64 and abs(n[1]) < 1.0 / 64:
+        ax = (n[2], 0.0, -n[0])                              # (0, 1, 0) × N
+    else:
+        ax = (-n[1], n[0], 0.0)                              # (0, 0, 1) × N
+    la = math.sqrt(ax[0] ** 2 + ax[1] ** 2 + ax[2] ** 2)
+    ax = (ax[0] / la, ax[1] / la, ax[2] / la)
+    ay = (n[1] * ax[2] - n[2] * ax[1], n[2] * ax[0] - n[0] * ax[2], n[0] * ax[1] - n[1] * ax[0])
+    return ax, ay, n
+
+
+# entities whose coordinates are given in their own object coordinate system
+_OCS_ENTITIES = ("LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "INSERT")
+
+
 def _geometry(e):
     """('path', [pts], closed, [z per point]) | ('circle', (x, y), radius, z) |
-    ('point', (x, y), 0.0, z) | None, in drawing units."""
+    ('point', (x, y), 0.0, z) | None, in the drawing's world coordinates."""
+    g = _geometry_ocs(e)
+    if g is None or e["type"] not in _OCS_ENTITIES:
+        return g
+    if e["type"] == "POLYLINE" and int(e.get(70, 0)) & 8:    # a 3D polyline is in world coordinates
+        return g
+    axes = _ocs_axes(e)
+    if axes is None:
+        return g
+    ax, ay, n = axes
+
+    def world(x, y, z):
+        return (x * ax[0] + y * ay[0] + z * n[0], x * ax[1] + y * ay[1] + z * n[1],
+                x * ax[2] + y * ay[2] + z * n[2])
+
+    if g[0] == "path":
+        w = [world(q[0], q[1], z) for q, z in zip(g[1], g[3])]
+        return ("path", [(q[0], q[1]) for q in w], g[2], [q[2] for q in w])
+    if g[0] == "circle" and abs(n[2]) < 1.0 - 1e-9:
+        # a circle on a tilted plane is an ellipse in plan: 15° chords
+        (cx, cy), r, z = g[1], g[2], g[3]
+        w = [world(cx + r * math.cos(a), cy + r * math.sin(a), z)
+             for a in (2 * math.pi * k / 24 for k in range(25))]
+        return ("path", [(q[0], q[1]) for q in w], True, [q[2] for q in w])
+    c = world(g[1][0], g[1][1], g[3])
+    return (g[0], (c[0], c[1]), g[2], c[2])
+
+
+def _geometry_ocs(e):
+    """As _geometry, in the entity's own coordinate system."""
     t = e["type"]
     if t == "LINE":
         return ("path", [(e.get(10, 0.0), e.get(20, 0.0)), (e.get(11, 0.0), e.get(21, 0.0))], False,
@@ -367,12 +426,19 @@ def _geometry(e):
             a1 += 2 * math.pi
         full = abs((a1 - a0) - 2 * math.pi) < 1e-9
         n = max(1, int(math.ceil(math.degrees(a1 - a0) / 15.0)))
-        pts = [(cx + ux * math.cos(a) - uy * ratio * math.sin(a),
-                cy + uy * math.cos(a) + ux * ratio * math.sin(a))
-               for a in (a0 + (a1 - a0) * k / n for k in range(n + 1))]
-        if math.hypot(ux, uy) <= 0:
+        # an ellipse is in world coordinates; its minor axis is N × major
+        uz, cz = e.get(31, 0.0), e.get(30, 0.0)
+        nx_, ny_, nz_ = e.get(210, 0.0), e.get(220, 0.0), e.get(230, 1.0)
+        ln = math.sqrt(nx_ ** 2 + ny_ ** 2 + nz_ ** 2) or 1.0
+        nx_, ny_, nz_ = nx_ / ln, ny_ / ln, nz_ / ln
+        if math.sqrt(ux ** 2 + uy ** 2 + uz ** 2) <= 0:
             return None
-        return ("path", pts, full, [e.get(30, 0.0)] * len(pts))
+        vx, vy, vz = ((ny_ * uz - nz_ * uy) * ratio, (nz_ * ux - nx_ * uz) * ratio,
+                      (nx_ * uy - ny_ * ux) * ratio)
+        ang = [a0 + (a1 - a0) * k / n for k in range(n + 1)]
+        pts = [(cx + ux * math.cos(a) + vx * math.sin(a), cy + uy * math.cos(a) + vy * math.sin(a))
+               for a in ang]
+        return ("path", pts, full, [cz + uz * math.cos(a) + vz * math.sin(a) for a in ang])
     if t == "SPLINE":
         q = _spline_points(e)
         if len(q) < 2:
