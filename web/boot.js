@@ -33,7 +33,6 @@
 'use strict';
 
 window.ES = (function () {
-  const isFile = location.protocol === 'file:';
   // In server mode the app is served from the site root; on GitHub Pages it
   // lives in /<repo>/web/, so assets one level up need a "../" prefix.
   const inWebFolder = /\/web\/?$/.test(location.pathname) ||

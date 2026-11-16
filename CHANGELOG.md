@@ -3,6 +3,27 @@
 What changed in each version of Earthing System, newest first. Version numbers in the source
 comments and in the test file names (`tests/test_v187_…`) refer to these entries.
 
+## 1.13.3
+
+Two checks for the interface. The application itself is unchanged.
+
+1. **The interface in a real browser.** `tests/browser_check.py` starts the local server and
+   drives a browser through the application: the IEEE 80 Annex B example on every page (18
+   calculations, the plots, the surface plot and the 3D view), the report in English and
+   Persian with its figures, printing and downloading it, and the drawing set as PDF. It fails
+   on any error in the browser console, any failed request and any refusal by the
+   Content-Security-Policy. It then imports the project with its texts replaced by markup,
+   types markup into the name boxes, and checks that it is shown as text; and it writes markup
+   straight into the page and into the report frame to confirm that the policy and the frame
+   refuse to run it. The tests workflow runs it as the job `browser`.
+2. **Lint for the JavaScript.** `eslint.config.mjs` checks the files in `web/` for names that
+   are not defined and for variables that are never used; the `lint` job of the tests workflow
+   runs it. The files share one global scope, so a test reads them together and checks that
+   every top-level name is used somewhere. One unused variable was found and removed
+   (`boot.js`).
+
+6 new tests (`tests/test_v1133_interface.py`).
+
 ## 1.13.2
 
 What the browser may run, unused code, and the two reference documents. No result changes.

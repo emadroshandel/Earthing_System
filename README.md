@@ -36,7 +36,7 @@ entirely inside your browser with no installation at all.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/validation-633%20tests-brightgreen.svg)](#11-validation-and-tests)
+[![Tests](https://img.shields.io/badge/validation-639%20tests-brightgreen.svg)](#11-validation-and-tests)
 
 ---
 
@@ -434,11 +434,21 @@ grid optimisation, the fall-of-potential test, induction, and IEC 62305-2 and -4
 ## 11. Validation and tests
 
 ```bash
-python -m unittest discover -s tests -v      # 633 tests
-python -m pytest tests                       # the same suite; pytest lists 640 items
+python -m unittest discover -s tests -v      # 639 tests
+python -m pytest tests                       # the same suite; pytest lists 646 items
 python audit.py                              # 54 independent re-derivations of the formulas
 ruff check .                                 # lint: unused imports and variables, undefined names
+npx eslint@10 web                            # the same for the interface's JavaScript (needs Node)
+python tests/browser_check.py                # the interface in a real browser (needs Playwright)
 ```
+
+The last one opens the application as a user does: it loads the IEEE 80 example, runs every
+page, builds the report in both languages, prints and downloads it, generates the drawings,
+and fails on any error in the browser console, any failed request and any refusal by the
+script policy. It also checks that markup in a project file or typed into a name is shown as
+text, and that markup would not run even if it got through. It needs
+`pip install playwright` and a browser (`playwright install chromium`, or an installed Chrome
+with `ES_BROWSER_CHANNEL=chrome`).
 
 The suite reproduces published results wherever they exist. Besides IEEE 80 Annex B below:
 IEEE 80 Annex H Grids 1–6 (against CDEGS, ETAP and WinIGS), BS 7430 and EREC S34 worked
@@ -477,10 +487,9 @@ grid the numerical corner-mesh touch voltage is **931 V** against the closed-for
 
 ### Change history
 
-Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.13.2, limits
-what the browser may run (a Content-Security-Policy on the local server, and a report frame in
-which no script runs), removes unused code and adds a lint check, and brings `docs/METHODS.md`
-and `docs/THEORY.md` up to date.
+Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.13.3, adds a
+check of the interface in a real browser and a lint check of its JavaScript; the application
+itself is unchanged.
 
 ## 12. Running it online
 
