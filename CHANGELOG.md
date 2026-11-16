@@ -3,6 +3,38 @@
 What changed in each version of Earthing System, newest first. Version numbers in the source
 comments and in the test file names (`tests/test_v187_…`) refer to these entries.
 
+## 1.13.2
+
+What the browser may run, unused code, and the two reference documents. No result changes.
+
+1. **The report is shown where no script can run.** The report frame is sandboxed, so that
+   markup reaching the report — should an escaping mistake ever be made again — is shown and
+   not run. *Print / save as PDF* now prints that frame directly; it used to write the report
+   into a new window of the application, where a script would have run. The report file also
+   carries its own policy (styles and embedded pictures only), which holds wherever the
+   downloaded file is opened.
+2. **Content-Security-Policy on the local server.** Every answer of the server tells the
+   browser what it may run: for the interface, the scripts in `web/` and nothing else — no
+   script written into the page, none from another site, no `eval`. The import map of the 3D
+   view is admitted by its SHA-256, computed from `index.html` as it is sent. Files under
+   `/outputs/` and `/docs/` are served as documents that may run nothing, and every answer
+   has `X-Content-Type-Options: nosniff`. Checked in the browser on every page with a full
+   project: all plots, the 3D view, the surface plot, the report with its figures, printing
+   and both downloads work, with no refusal logged. `EARTHSYS_NO_CSP=1` leaves the policy out.
+3. **Unused code removed.** 32 unused imports, unused variables and f-strings without a
+   field, in 16 files; none of them hid a mistake. `ruff.toml` holds the rule set (syntax
+   errors, undefined names, unused imports and variables), and the tests workflow has a
+   `lint` job that runs it.
+4. **`docs/METHODS.md` and `docs/THEORY.md` brought up to date** with versions 1.12.0 to
+   1.13.1: the fuse systems of IEC 60269-3 with the right table for each and the gD, gN and
+   gK classes of Part 2; the screening factor of shield wires; soil layers with their own
+   frequency dependence (THEORY still said that all layers share one); the thunderstorm
+   warning factor of Table E.3; plates of other outlines and with openings; L- and T-shaped
+   grids; and a new section of THEORY on importing a layout from a drawing — curves, depth
+   from the drawing's levels, and the plane an entity was drawn in.
+
+14 new tests (`tests/test_v1132_csp.py`).
+
 ## 1.13.1
 
 1. **Report: text from a project file is always escaped.** The symbol and source columns of

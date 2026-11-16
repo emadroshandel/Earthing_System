@@ -828,7 +828,7 @@ def _equivalence(C, sd, corr, v, i_r, i_h):
     """Which combination h·ρ^β of one middle layer the readings fix
     i_r, i_h: indices of its log ρ and log h."""
     SUB = '₀₁₂₃₄₅₆₇₈₉'
-    S, S1, S3 = SUB[i_r + 1], SUB[i_r], SUB[i_r + 2]
+    S = SUB[i_r + 1]
     c = float(corr[i_r, i_h])
     Crr, Chh, Crh = C[i_r, i_r], C[i_h, i_h], C[i_r, i_h]
     # the combination h{S}·ρ{S}^β the data fix best: log h{S} + β log ρ{S} has
@@ -908,7 +908,6 @@ def _uncertainty(res, p, f, n, n_layers, lo, hi):
     dof = n - m
     if dof <= 0:
         return None
-    r0 = res(p)
     J = np.empty((n, m))
     for j in range(m):
         dp = np.zeros(m)

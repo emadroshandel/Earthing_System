@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import math
 
-from . import ieee80
 
 
 def _pct(value, limit):
@@ -400,7 +399,6 @@ def _narrative_ieee80(r: dict) -> str:
 # ---------------------------------------------------------------------------
 
 def explain_building(result: dict, rho: float | None = None) -> dict:
-    U0 = result.get("U0", 230.0)
     RA = result.get("RA")
     dev = result.get("device", {})
     Ia = dev.get("Ia")
@@ -441,9 +439,9 @@ def explain_building(result: dict, rho: float | None = None) -> dict:
                     f"protective conductor cross-section, or shorten the "
                     f"circuit; Z_s falls roughly in proportion to the run "
                     f"length.",
-                    f"Use a device with a lower operating current: a type B "
-                    f"breaker trips at 5·I_n against 10·I_n for type C, which "
-                    f"halves the required fault current.",
+                    "Use a device with a lower operating current: a type B "
+                    "breaker trips at 5·I_n against 10·I_n for type C, which "
+                    "halves the required fault current.",
                     "Add a residual-current device: an RCD makes the "
                     "disconnection independent of the loop impedance, and is "
                     "the standard remedy when Z_s cannot be reduced.",

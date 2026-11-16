@@ -1,6 +1,5 @@
 """1.9.2: shield wires coupled to each other — two shield wires on one line,
 and parallel lines sharing the corridor — in the fault-location sweep."""
-import cmath
 import math
 import unittest
 

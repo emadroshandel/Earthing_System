@@ -29,9 +29,12 @@ the earthsys calculation package.
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import mimetypes
 import os
+import re
 import socket
 import sys
 import threading
@@ -105,6 +108,56 @@ def _inside(root, full):
 
 
 # ---------------------------------------------------------------------------
+# What the browser may run (1.13.2)
+# ---------------------------------------------------------------------------
+# Every answer carries a Content-Security-Policy.  The interface may run the
+# scripts in web/ and nothing else: no script written into the page, no script
+# from another site, no eval.  The one script block in index.html that the
+# browser must read in place — the import map of the 3D view — is admitted by
+# its SHA-256, computed from the file itself so that the two cannot drift
+# apart.  Styles written in the page are allowed (the interface and Plotly
+# set them), and pictures may be embedded data.  Files under /outputs/ and
+# /docs/ are documents, not parts of the program: opened directly they may run
+# no script at all, so a report or an SVG drawing built from a project file
+# received from someone else cannot act as the application.
+# EARTHSYS_NO_CSP=1 leaves the header out, should a browser object to it.
+_INLINE = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.S | re.I)
+
+
+def inline_script_hashes(html_text):
+    """CSP source expressions ('sha256-…') for the inline scripts of a page
+    that the browser acts on: every one without src, except data blocks
+    (type application/ld+json and the like), which are never run."""
+    out = []
+    for attrs, body in _INLINE.findall(html_text):
+        if re.search(r"\bsrc\s*=", attrs, re.I):
+            continue
+        m = re.search(r"\btype\s*=\s*[\"']?([^\"'\s>]+)", attrs, re.I)
+        kind = (m.group(1) if m else "text/javascript").lower()
+        if kind not in ("text/javascript", "application/javascript", "module", "importmap"):
+            continue
+        digest = hashlib.sha256(body.encode("utf-8")).digest()
+        out.append("'sha256-" + base64.b64encode(digest).decode("ascii") + "'")
+    return out
+
+
+def app_csp(html_text):
+    """The policy sent with the interface."""
+    scripts = " ".join(["'self'"] + inline_script_hashes(html_text))
+    return ("default-src 'self'; script-src " + scripts + "; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
+            "worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; "
+            "frame-ancestors 'self'")
+
+
+# a document: its own styles and embedded pictures, nothing that runs
+DOCUMENT_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; "
+                "font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+# anything else (JSON, scripts, pictures): inert if a browser is made to show it
+DATA_CSP = "default-src 'none'; frame-ancestors 'none'"
+
+
+# ---------------------------------------------------------------------------
 # HTTP handler
 # ---------------------------------------------------------------------------
 
@@ -118,11 +171,14 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- helpers ----------------------------------------------------------
     def _send(self, code, body: bytes, ctype="application/json; charset=utf-8",
-              extra=None):
+              extra=None, csp=None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if not os.environ.get("EARTHSYS_NO_CSP"):
+            self.send_header("Content-Security-Policy", csp or DATA_CSP)
         if self.close_connection:
             self.send_header("Connection", "close")
         for k, v in (extra or {}).items():
@@ -228,7 +284,15 @@ class Handler(BaseHTTPRequestHandler):
                                                   "application/json"):
             ctype += "; charset=utf-8"
         with open(full, "rb") as fh:
-            self._send(200, fh.read(), ctype)
+            body = fh.read()
+        if root != WEB:
+            csp = DOCUMENT_CSP                   # /outputs/ and /docs/
+        elif ext == ".html":
+            # read with the page, so the import map's hash is that of the file sent
+            csp = app_csp(body.decode("utf-8", "replace"))
+        else:
+            csp = DATA_CSP
+        self._send(200, body, ctype, csp=csp)
 
 
 def free_port(preferred=8765):

@@ -489,10 +489,7 @@ def monte_carlo(p: dict, fit: dict, n: int = 24, seed: int = 1, method: str = "l
     out["ci95"] = ci
     # confidence that the largest sample lies above the true 95th percentile
     out["conf_max_above_p95"] = 1.0 - 0.95 ** nn
-    hw = None
     if both is not None:
-        lo, hi = ci["p_pass"]
-        hw = 0.5 * (hi - lo)
         pp = min(max(both, 0.05), 0.95)
         out["samples_for_5pct"] = int(math.ceil(1.959964 ** 2 * pp * (1 - pp) / 0.05 ** 2))
     out["note"] = (

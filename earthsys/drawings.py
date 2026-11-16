@@ -50,7 +50,7 @@ import math
 import zipfile
 
 from . import cad
-from .cad import Sheet, text_width, wrap
+from .cad import Sheet, wrap
 
 # ---------------------------------------------------------------------------
 # reference data
@@ -873,7 +873,6 @@ def table(sh, x, ytop, cols, rows, header=None, rh=5.0, h=2.2, head_h=None, alig
                 yy -= h + 1.1
         y -= hrow
         sh.line(x, y, xs[-1], y, "TITLETHIN")
-    top = ytop - (head_h or rh) if header else ytop
     for xx in xs[1:-1]:
         sh.line(xx, ytop, xx, y, "TITLETHIN")
     sh.rect(x, y, xs[-1] - x, ytop - y, "TITLE")
@@ -956,7 +955,7 @@ def general_notes(ctx: Ctx):
         if g.get("hs"):
             n.insert(6, f"Surface layer: crushed rock {_f(g['hs'] * 1000, 0)} mm thick, resistivity "
                         f"≥ {_f(g['rho_s'], 0)} Ω·m (wet), over the whole switchyard"
-                        + (f" and 1 m beyond the fence" if ctx.fence else "") +
+                        + (" and 1 m beyond the fence" if ctx.fence else "") +
                         " (IEEE Std 80, 12.5).")
     if ctx.lps:
         n.append("Lightning protection: a test joint, openable only with a tool, on every "
@@ -1661,7 +1660,7 @@ def det_trench(sh, box, ctx, no):
     zc = -hs - h
     od = ctx.cond_od
     zb = zc - od / 2
-    d = Detail(sh, box, (-60, -Hm - 30, W, 120), f"SECTION A  GRID CONDUCTOR TRENCH", left=20, right=42)
+    d = Detail(sh, box, (-60, -Hm - 30, W, 120), "SECTION A  GRID CONDUCTOR TRENCH", left=20, right=42)
     v = d.v
     tx0, tx1 = W / 2 - tw / 2, W / 2 + tw / 2
     if hs > 0:
@@ -2514,7 +2513,7 @@ def sheet_bonding(sh, fr, ctx):
     v.poly([(-650, 850), (-650, 1700), (1800, 1700)], False, "OUTLINE")
     d.note(-1420, -770, ["FRAME EARTH TERMINAL"], head="dot")
     d.note(-650, 1300, ["POWER CABLE: ARMOUR", "BONDED AT THE GLAND"])
-    d.note(-2000, -1300, [f"TAIL TO GRID (SEE CHART)"])
+    d.note(-2000, -1300, ["TAIL TO GRID (SEE CHART)"])
     d.finish()
     # 4 steel column
     d = cell(0, 1, "STEEL STRUCTURE / COLUMN", "EVERY EARTHED COLUMN")
@@ -2834,7 +2833,7 @@ def sheet_lps(sh, fr, ctx):
           ["IEC 62305-3 DESIGN DATA", ""], rh=4.6, h=2.0)
     return n, [
         (1, "AIR-TERMINATION ROD / MESH CONDUCTOR 50 mm² Cu", "AR", "—"),
-        (2, f"DOWN-CONDUCTOR 50 mm² Cu (OR 8 mm SOLID ROUND)", _f(len(dcs) * (L['H'] + 1.5) * 1.1, 0), "m"),
+        (2, "DOWN-CONDUCTOR 50 mm² Cu (OR 8 mm SOLID ROUND)", _f(len(dcs) * (L['H'] + 1.5) * 1.1, 0), "m"),
         (3, "TEST JOINT, COPPER ALLOY, IEC 62561-1", str(len(dcs)), "No."),
         (4, "CONDUCTOR CLIPS, ≈1 m SPACING", _f(len(dcs) * math.ceil(L['H']), 0), "No."),
         (5, f"RING EARTH {max(50, ctx.cond if ctx.cond < 70 else 50)} mm² Cu" if typeB else ctx.rod_label,
@@ -3235,7 +3234,7 @@ def build(data: dict) -> dict:
         elif code == "101":
             n = sheet_plan(sh, fr, ctx)
             scale = f"1:{n}"
-            notes = [f"Grid co-ordinates in metres from the grid origin (bottom-left corner).",
+            notes = ["Grid co-ordinates in metres from the grid origin (bottom-left corner).",
                      f"{ctx.cond_label}, buried {_f((ctx.grid or {}).get('h', 0.5) * 1000, 0)} mm below "
                      f"native grade; joints at every crossing (sheet 301).",
                      f"Earth rods {ctx.rod_label}; rods marked TP are in inspection pits with test links "
@@ -3285,7 +3284,7 @@ def build(data: dict) -> dict:
                      "Mix and place the backfill to the manufacturer's instructions (IEC 62561-7); "
                      "keep it moist during curing.",
                      "Record the resistance of each pit at commissioning and in the dry season."]
-            scale = f"AS SHOWN"
+            scale = "AS SHOWN"
         elif code == "202":
             n, bom = sheet_met(sh, fr, ctx)
             notes = ["Mount at an accessible height in the main switchroom; keep 50 mm clear of the wall.",

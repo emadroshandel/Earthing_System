@@ -31,7 +31,7 @@ Implements the complete design procedure of Figure 33 (design flow chart):
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 
 from .materials import diameter_from_area
 from . import standards
@@ -212,7 +212,6 @@ class GridGeometry:
         if shape not in ("l", "t") or not self.A_m2 or self.A_m2 >= self.Lx * self.Ly - 1e-9:
             return None
         xs, ys = self._lines()
-        R = self.Lx * self.Ly - self.A_m2
         best = None
         if shape == "l":
             cand_a = [self.Lx - x for x in xs[1:-1]]

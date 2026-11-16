@@ -1,6 +1,5 @@
 """Regression tests for the corrections made in version 1.3.4."""
 import math
-import os
 import unittest
 
 from earthsys import api, bem, faultcurrent, report
@@ -134,7 +133,7 @@ class TestBemImageTail(unittest.TestCase):
 
 class TestVersion(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(api.APP_VERSION, "1.13.1")
+        self.assertEqual(api.APP_VERSION, "1.13.2")
 
 
 # ---------------------------------------------------------------------------

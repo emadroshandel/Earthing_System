@@ -1898,9 +1898,9 @@ $('#rBuild').onclick = e => run(e.target, async () => {
 });
 $('#rPrint').onclick = () => {
   if (!LAST_REPORT) return toast('Generate the report first.', 'err');
-  const w = window.open('', '_blank');
-  w.document.write(LAST_REPORT); w.document.close();
-  setTimeout(() => w.print(), 700);
+  // the report is printed from its own frame, where no script can run (1.13.2)
+  const w = $('#rFrame').contentWindow;
+  w.focus(); w.print();
 };
 $('#rDownload').onclick = () => {
   if (!LAST_REPORT) return toast('Generate the report first.', 'err');

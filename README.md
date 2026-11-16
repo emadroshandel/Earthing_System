@@ -36,7 +36,7 @@ entirely inside your browser with no installation at all.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/validation-619%20tests-brightgreen.svg)](#11-validation-and-tests)
+[![Tests](https://img.shields.io/badge/validation-633%20tests-brightgreen.svg)](#11-validation-and-tests)
 
 ---
 
@@ -112,6 +112,11 @@ python server.py --port 8800 --no-browser
 python desktop.py                    # native window via pywebview
 python START_EarthSystem.py          # fallback if batch files are blocked
 ```
+
+The local server listens on this computer only (127.0.0.1) and refuses requests from other
+machines and from other web sites open in the browser. It also tells the browser, with a
+Content-Security-Policy on every answer, to run the application's own scripts and nothing
+else.
 
 **No installation at all** — open the [live demo](https://emadroshandel.github.io/Earthing_System/).
 The same Python engine runs in your browser through Pyodide; nothing is uploaded anywhere.
@@ -200,10 +205,10 @@ every page at desktop and phone widths, in both themes:
 | 1 | Soil model | IEEE Std 81-2025 §7.3, §7.6 | Wenner / Schlumberger reduction, two-layer inversion (ρ₁, ρ₂, h, K) by Nelder–Mead, three- and four-layer inversion by Levenberg–Marquardt with an F test of each added layer and the middle layers' equivalence, a robust refit that sets aside readings inconsistent with the rest, a separate fit of each traverse with a lateral-variation check, equivalent uniform ρ and equivalent two-layer model for any number of layers |
 | 2 | Fault current | IEC 60909-0, IEEE 80 §15, Annex C | Iₖ₁″, Iₖ″, iₚ, I_th, decrement factor D_f, split factor S_f (Table C.1, or the shield-wire and tower-footing ladder solved with the phase-to-shield-wire coupling — unequal spans, measured footing resistances and the other outgoing lines' ladders in parallel), the grid current for a fault anywhere along an outgoing line, the earth-fault current returning in cable sheaths (bonded at both ends, at joints or at one end), maximum grid current I_G |
 | 3 | Conductor sizing | IEEE 80 Eq. (37), IEC 60364-5-54 | Minimum area by both methods, joint temperature limits, PE and bonding sizes, minimum buried sizes |
-| 4 | Substation grid | IEEE Std 80-2013 | Tolerable touch/step voltages, R_g by Sverak **and** Schwarz, GPR, E_m, E_s, and an auto-refinement search |
-| 5 | Numerical solver | Boundary-element method; IEEE 80 §17.3; IEEE 81 §8; electromagnetic model | Arbitrary geometry — wires, rods, rings, plates — in uniform or layered soil (up to four layers), typed in or imported from a DXF site drawing; surface potential field, touch/step maps (touch zones where equipment stands), per-segment leakage current; refinement at conductor ends, automatic refinement at the worst points and a convergence check; governing values that take the worst of the solution and every study as the verdict; a non-equipotential solution with the conductors' own impedance, fences included, solved in two scales for large plants; seasonal and Monte Carlo (Latin hypercube) soil studies with confidence intervals; grid optimisation with unequal spacing; fall-of-potential test planning and interpretation; fences and other separate metal (bonded or floating) with their own touch voltages; concrete piers and strip footings; transferred potential along straight or bent routes (bare and coated conductors solved with the station), with induction from a faulted line on any route (parallel, oblique or crossing); harmonic impedance and lightning potential rise, with layered soil, soil ionisation and frequency-dependent soil |
+| 4 | Substation grid | IEEE Std 80-2013 | Tolerable touch/step voltages, R_g by Sverak **and** Schwarz, GPR, E_m, E_s, and an auto-refinement search; an L- or T-shaped layout goes to the numerical solver in one step for a check on its real outline |
+| 5 | Numerical solver | Boundary-element method; IEEE 80 §17.3; IEEE 81 §8; electromagnetic model | Arbitrary geometry — wires, rods, rings, plates (rectangular, stepped outlines, with openings) — in uniform or layered soil (up to four layers), typed in or imported from a DXF site drawing (plan or 3D, with the depths taken from the drawing's levels); surface potential field, touch/step maps (touch zones where equipment stands), per-segment leakage current; refinement at conductor ends, automatic refinement at the worst points and a convergence check; governing values that take the worst of the solution and every study as the verdict; a non-equipotential solution with the conductors' own impedance, fences included, solved in two scales for large plants; seasonal and Monte Carlo (Latin hypercube) soil studies with confidence intervals; grid optimisation with unequal spacing; fall-of-potential test planning and interpretation; fences and other separate metal (bonded or floating) with their own touch voltages; concrete piers and strip footings; transferred potential along straight or bent routes (bare and coated conductors solved with the station), with induction from a faulted line on any route (parallel, oblique or crossing) and the screening factor of its shield wires; harmonic impedance and lightning potential rise, with layered soil (each layer with its own frequency dependence if wanted), soil ionisation and frequency-dependent soil |
 | 6 | Buildings & homes | IEC 60364-4-41 / -5-54, BS 7430, IEC 60269 | Electrode resistances, R_A, Z_s, disconnection time, RCD selection, TN / TT / IT; fuses from BS 7671's tables, the IEC 60269 gates (gG, gM, aM, gD, gN, gK and the fuse systems of Parts 2 and 3) or the manufacturer's time–current curve, with the operating time at the fault current; earth pits (backfilled electrodes, solved numerically) |
-| 7 | Lightning earth | IEC 62305-2, -3, -4 (2024) | Risk R = R_L1 + R_L2 and frequency of damage F of internal systems, zone by zone, with incoming lines in sections; the least LPS class, entrance bonding SPDs and coordinated SPDs that meet R_T and F_T; SPD current share, lead drop 0.1·I_SPD per metre, the protection rules of IEC 62305-4:2024 Annex C and the simplified I_imp per protection mode; LPS class data, l₁, Type A / Type B termination, down-conductors, separation distance s, and the behaviour under the impulse: effective length L_eff = k(ρT)^0.5, effective area of a meshed system by three published expressions, centre versus corner injection, and the impulse coefficient A = Z/R that says by how much a measured resistance understates the potential rise |
+| 7 | Lightning earth | IEC 62305-2, -3, -4 (2024) | Risk R = R_L1 + R_L2 and frequency of damage F of internal systems, zone by zone, with incoming lines in sections and the losses to the surroundings of Annex E; the least LPS class, entrance bonding SPDs and coordinated SPDs that meet R_T and F_T; SPD current share, lead drop 0.1·I_SPD per metre, the protection rules of IEC 62305-4:2024 Annex C and the simplified I_imp per protection mode; LPS class data, l₁, Type A / Type B termination, down-conductors, separation distance s, and the behaviour under the impulse: effective length L_eff = k(ρT)^0.5, effective area of a meshed system by three published expressions, centre versus corner injection, and the impulse coefficient A = Z/R that says by how much a measured resistance understates the potential rise |
 | 8 | Air termination | IEC 62305-3 Annex A | Rolling sphere rolled numerically over the structure, protected radius r_p, sphere penetration between terminations, maximum span, roof-field and roof-edge checks, plan coverage, protective angle and mesh methods |
 | 9 | System grounding | IEEE 142, IEEE C62.92 | Method selection, NER sizing, charging current, effectively-grounded test |
 | 10 | Design report | — | One printable HTML document, English or Persian (RTL), drawings and charts embedded |
@@ -312,26 +317,38 @@ What else the numerical page does:
   Grids 4 and 5 are reproduced within 1.5 % and 2.5 % of the reference programs.
 - **Concrete foundations.** *Pier / pile* and *Strip footing* elements: the bar cage in a
   concrete shell of the given resistivity (Fagan and Lee's table within 3 %).
-- **Plates.** Horizontal or vertical rectangular plates, and horizontal plates with a stepped
-  outline cut into rectangles — earth plates, or a raft's
+- **Plates.** Horizontal or vertical rectangular plates — earth plates, or a raft's
   reinforcement as one sheet — cut into edge-graded strips; within 0.3 % of an exact plate
-  solution, always slightly high (1.9.0).
+  solution, always slightly high. A horizontal plate with a stepped outline (L, T, U, cross)
+  and square-cornered openings is entered by its corners and cut into rectangles; a plate cut
+  in two or three pieces has the resistance of the whole within 0.15 %.
+- **DXF import.** Lines, polylines, arcs, ellipses, splines, circles, points and blocks on the
+  layers you choose become conductors, rings, rods and fences. ASCII and binary DXF; entities
+  drawn in a plane of their own (mirrored or tilted) are placed correctly. The depth is the
+  one you give, or the level of each point in a 3D drawing, where a vertical line is a rod.
 - **Transferred potential.** A bare or coated pipe or wire leaving the station is solved
   together with the grid (1.8.8): its segments leak into the same soil, so the current it
   draws, the GPR and the soil beside the route all include its own leakage — within 1–3 % of
   the full circuit-field solution. An insulated cable screen or a rail is solved as a lossy
   line driven by the station's soil potential. The route may bend, and a faulted line on any
-  route induces its voltage along it.
+  route induces its voltage along it; with the line's shield wires entered, the inducing
+  current is the earth-return share k = 1 − z_m/z_s of the fault current.
 - **Lightning response.** The same electrodes solved as thin wires in the frequency domain:
   harmonic impedance, potential rise under first and subsequent strokes (CIGRE TB 781 or
   Heidler currents), impulse impedance and coefficient; constant or frequency-dependent soil,
-  uniform or layered (exact Sommerfeld solution), with optional soil ionisation.
+  uniform or layered (exact Sommerfeld solution, each layer with its own frequency dependence
+  and permittivity if wanted), with optional soil ionisation.
 
 ## 8. Reports
 
 One HTML document, printable to PDF from any browser, containing the inputs, every
 intermediate quantity with its clause reference, the compliance verdicts with their full
 reasoning, the scale section drawings and the charts captured from each module.
+
+Everything in the report that comes from the project — names, notes, choices — is written as
+text, never as markup, so a project file received from someone else cannot run anything in it.
+As a second safeguard the report is shown in a frame in which no script can run, and the file
+itself carries a policy that allows styles and embedded pictures only, wherever it is opened.
 
 Available in **English** and **Persian (RTL)** — the Persian version has translated
 headings, quantity names and verdict badges, with numbers and formulas correctly isolated
@@ -417,9 +434,10 @@ grid optimisation, the fall-of-potential test, induction, and IEC 62305-2 and -4
 ## 11. Validation and tests
 
 ```bash
-python -m unittest discover -s tests -v      # 619 tests
-python -m pytest tests                       # the same suite; pytest lists 626 items
+python -m unittest discover -s tests -v      # 633 tests
+python -m pytest tests                       # the same suite; pytest lists 640 items
 python audit.py                              # 54 independent re-derivations of the formulas
+ruff check .                                 # lint: unused imports and variables, undefined names
 ```
 
 The suite reproduces published results wherever they exist. Besides IEEE 80 Annex B below:
@@ -459,9 +477,10 @@ grid the numerical corner-mesh touch voltage is **931 V** against the closed-for
 
 ### Change history
 
-Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.13.1, closes a
-gap in the report (text from a project file is now always escaped), reads DXF entities drawn
-in a plane of their own, and takes plates with openings.
+Every version's changes are in [`CHANGELOG.md`](CHANGELOG.md). The latest, 1.13.2, limits
+what the browser may run (a Content-Security-Policy on the local server, and a report frame in
+which no script runs), removes unused code and adds a lint check, and brings `docs/METHODS.md`
+and `docs/THEORY.md` up to date.
 
 ## 12. Running it online
 
@@ -603,6 +622,12 @@ requests that do not come from this computer's own address. Open the address the
 prints (`http://127.0.0.1:8765/`). If you reach the server through an SSH tunnel or a reverse
 proxy under another name, start it with that name allowed:
 `EARTHSYS_ALLOW_HOSTS=my-host.example python server.py`.
+
+**The page loads but stays empty, and the browser console reports a Content-Security-Policy
+refusal.** The local server allows the application's own scripts only. A browser extension that
+writes into the page can be refused by this without harm to the application; if the
+application itself is affected, start the server with `EARTHSYS_NO_CSP=1` to leave the policy
+out, and please report it.
 
 **The online version says the engine could not be downloaded.** It needs cdn.jsdelivr.net the
 first time. Check the connection or try another network — or use the installed version, which

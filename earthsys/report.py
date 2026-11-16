@@ -548,6 +548,11 @@ def _why_block(t, c, ok):
     return f"<div class='why'>{''.join(parts)}</div>" if parts else ""
 
 
+# The report is a document: styles and embedded pictures, nothing that runs.
+# The policy travels with the file, so it holds wherever the report is opened
+# (1.13.2).
+REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+
 _FIGURE_DATA = re.compile(r"^data:image/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$")
 
 
@@ -1394,6 +1399,7 @@ def build(data: dict, lang: str = "en") -> str:
     return f"""<!doctype html>
 <html lang="{t['lang']}" dir="{t['dir']}">
 <head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{REPORT_CSP}">
 <title>{html.escape(meta.get('project', t['title']))} — {t['title']}</title>
 <style>{css}</style></head>
 <body>

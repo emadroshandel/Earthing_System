@@ -1,7 +1,6 @@
 """1.8.7: solver size (symmetry reduction, compressed H-matrix with GMRES,
 solution reuse, the larger non-equipotential model) and two-region soil
 with a vertical boundary, solved with images."""
-import math
 import unittest
 
 import numpy as np

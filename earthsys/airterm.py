@@ -245,7 +245,6 @@ def roll_sphere(points, R, x_lo, x_hi, ground=0.0, samples=720):
     supports = []   # contact points the ball rested on
     spheres = []    # ball positions worth drawing
 
-    eps = 1e-9
     start = min(p[0] for p in pts) - 2.2 * R
     stop = max(p[0] for p in pts) + 2.2 * R
     cx = start

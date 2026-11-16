@@ -973,7 +973,10 @@ K_i = 0.644 + 0.148 n                                   … (7.3)
 half the perimeter. For a square grid with 11 conductors each way, `n_a = 2×1540/280 = 11`
 — it recovers the actual conductor count exactly, which is a good sanity check to show
 students. `n_b`, `n_c`, `n_d` are shape corrections and equal 1 for a square grid; they
-depart from 1 for rectangles, L-shapes and irregular outlines.
+depart from 1 for rectangles, L-shapes and irregular outlines. For an L- or T-shaped grid
+they carry the true area, perimeter and conductor length into the equations, which still
+assume an even spread of current: the page says so, and sends the layout to the numerical
+solver in one step for a check on its real outline (version 1.13.0).
 
 `K_i` is an empirical correction for the fact that current does **not** leave the grid
 uniformly. It concentrates at the edges and especially at the corners — the same
@@ -1496,6 +1499,24 @@ This is the K.26 sectioning of an oblique exposure taken to the limit of short s
 approach at angle θ counts cos θ of its length, and a crossing at right angles induces
 nothing. The EMF profile then enters the same lossy-line solution as before.
 
+**Shield wires (version 1.13.0).** I above is the current that returns through the earth.
+Without shield wires that is the whole fault current. A shield wire earthed at every tower
+is itself a conductor beside the faulted phase: the phase current induces z_m,ps·I per metre
+along it, and far from the ends of the line, where no current enters or leaves through the
+tower footings, the wire carries −(z_m,ps/z_s)·I, flowing back against the fault current.
+What is left for the earth is
+
+    I_earth = k·I,     k = 1 − z_m,ps/z_s,
+
+with z_s the self impedance with earth return of the shield wire (of the bundle, for two)
+and z_m,ps its mutual impedance with the faulted phase, both from Carson's equations. This is
+the screening factor of ITU-T K.26. A steel wire screens little (k ≈ 0.95), an
+aluminium–steel one a good deal (k ≈ 0.6–0.75), two of them more. The shield-wire ladder of
+§3.7 gives the same current in the middle of a long line (to 10⁻⁶ on 120 km), which is the
+check; near the faulted tower and near a station the wire also carries current that left
+through the footings, and there the ladder, not k, is the answer. k also assumes the pipe or
+cable is far from the line compared with the spacing of phase and shield wire.
+
 ### 8.17 Which value decides: the governing values (version 1.8.2)
 
 Each study of §8.11–8.13 corrects the plain solution for one thing it leaves out: the
@@ -1694,6 +1715,19 @@ A raft's bars entered as a grid and the same raft as a plate differ by 0.0–0.7
 less readily than the solid sheet; on a 12 m raft the touch voltage is 1.2 % lower and the
 step voltage 2.6 % higher. The concrete is taken as soil.
 
+**Other outlines, and openings (versions 1.12.0, 1.13.1).** A raft is seldom a rectangle. A
+horizontal plate with square corners — L, T, U, a cross — is entered by its corners and cut
+into rectangles along the lines through them; each rectangle is then a plate as above. The
+cuts are not physical: the pieces touch, and the solver holds them at one potential. A
+rectangle cut in two or in three has the resistance of the whole within 0.15 %, which is the
+measure of what the cutting costs. An opening — a pit, a lift shaft — is treated the same
+way, the plate being cut round it; it must lie wholly inside the outline, clear of the edge
+and of other openings (one that reaches the edge is a notch, and belongs in the outline).
+Cutting the same holed plate along x or along y gives its resistance within 0.2 %. A 2 m
+opening in the middle of a 6 m plate changes the resistance by less than 0.1 %: the current
+leaves by the edges, and the middle of a plate does little. Slanted and curved edges are
+entered as steps.
+
 ### 8.22 The shortest segment (version 1.9.1)
 
 The thin-wire kernel puts each segment's current on its axis and evaluates the potential on
@@ -1708,6 +1742,42 @@ conductor, in the numerical solver, the non-equipotential solution and the light
 and the results name the conductors kept there. The strips of a plate (§8.21) are about four
 of their radii long by design; they are parallel and do not cross, their matrix is positive
 definite, and their resistance was checked against an exact plate solution.
+
+### 8.23 Layouts from a drawing (versions 1.8.4 to 1.13.1)
+
+A site drawing already holds the layout, and typing it again invites mistakes. The DXF import
+turns the entities on the layers you mark into electrodes: lines and polylines on a
+*conductor* layer into buried conductors, on a *fence* layer into fences; points, circles and
+blocks on a *rod* layer into rods; a circle on a conductor layer into a ring. Three things in
+it are worth understanding, because each is a way for a correct drawing to give a wrong model.
+
+**Curves.** The solver's elements are straight. An arc, a polyline bulge or an ellipse is
+replaced by chords of at most 15°, and a spline by eight chords per knot span, evaluated from
+its control points, knots and weights by de Boor's algorithm. A 15° chord is shorter than its
+arc by 0.3 %, far below what the soil model is worth.
+
+**Depth.** A plan carries no depth, so by default every electrode takes the depth you give and
+z is ignored. A 3D drawing does carry it, and the import can take it instead: the depth of a
+point is its distance from the ground level of the drawing, |z − z_ground| in drawing units
+times the scale. A line between two levels is then a sloping conductor, a vertical line a rod
+with its own top depth and length, and a point or block the top of a rod. Whatever is drawn
+*at* the ground level keeps the typed depth — so a flat drawing behaves as before — and a
+vertical line that passes through the ground level is refused, since half of it would be in
+the air: the ground level given is wrong.
+
+**The plane an entity was drawn in.** DXF stores arcs, circles, 2D polylines and block
+insertions not in the drawing's axes but in a plane of their own, fixed by a normal vector N
+(the extrusion direction). For almost every entity N = +z and the two systems coincide. The
+common exception is mirroring: it leaves N = (0, 0, −1), and the stored x then runs the other
+way. The axes of the plane follow from N alone by the format's *arbitrary axis algorithm*:
+
+    A_x = Y × N  if |N_x| and |N_y| are both below 1/64,  else  Z × N   (normalised)
+    A_y = N × A_x,          P = x·A_x + y·A_y + z·N.
+
+An import that skips this step puts a mirrored arc on the wrong side of its chord, with
+nothing to show that it has. Lines, points, 3D polylines, ellipses and splines are stored in
+the drawing's axes and need no transformation. The implementation agrees with an independent
+DXF library to rounding for six directions of N.
 
 ## 9. Buildings and homes — module 6
 ### 9.1 The system types, and what actually differs
@@ -1751,7 +1821,12 @@ it must pass through. For gG (and gM) fuse-links of 16–1250 A, IEC 60269-1 Tab
 `I_min(10 s)`, `I_max(5 s)`, `I_min(0.1 s)` and `I_max(0.1 s)`; Table 7 the pre-arcing `I²t`
 at 0.01 s; Table 2 the conventional non-fusing and fusing currents `I_nf`, `I_f` (1.25 and
 1.6·I_n) at the conventional time (1 to 4 h); Parts 2 and 3 add the small ratings of each fuse
-system. Every compliant fuse-link of rating `I_n` operates within `t` at any current to the
+system — and the system matters: Table 406 of Part 3, for instance, belongs to the Italian
+cylindrical fuses (system D), while the BS cylindrical fuses of system C have no gates of
+their own below 16 A and take those of Part 1 up to 100 A. The North American classes of
+Part 2 state their gates as multiples of the rating instead: gD (time-delay) and gN
+(non-time-delay) of fuse system H and of class CC, and gK for 1250–4800 A (version 1.12.0).
+Every compliant fuse-link of rating `I_n` operates within `t` at any current to the
 right of the **upper limit** of the band, the polyline through
 
 ```
@@ -2217,7 +2292,8 @@ old mesh, but |Z| at a few megahertz — the steep fronts — was badly wrong.
 
 **Limits.** Conductors are thin wires. A foundation is a cylinder of concrete (rafts and
 blocks are not modelled, nor is breakdown of the concrete, which Fagan and Lee observed under
-impulse current). All layers share one frequency dependence and permittivity. The ionisation
+impulse current). Each layer may take its own frequency dependence and permittivity (version
+1.13.0) — rock that is constant under a top soil that is not — or all share one. The ionisation
 formula is instantaneous and was recommended for electrodes up to about 30 m. 
 
 ---
@@ -2289,6 +2365,14 @@ surge components count only where a failure of internal systems can itself cause
 otherwise the annex asks for them to be taken as zero. The components are added to the
 zone's R_L1 and R_L2. With t_zE = t_z and fire and explosion only, this is the simple method
 of (C.1)–(C.2), L_BT = L_B + L_E, which the program reproduces.
+
+Footnote g of Table E.3 lets a thunderstorm warning system reduce L_F1E and L_O1E where the
+damage stays inside the site fence, people having been moved away in time. As printed, the
+footnote multiplies by (1 − P_TWS); but Annex B defines P_TWS as the probability that the
+warning *fails* to protect (1 without a system), so that a good system would then reduce
+nothing and no system would remove the loss altogether. The reading consistent with Annex B
+is × P_TWS. The program offers both and applies neither unless asked (version 1.12.0); the
+factor used is shown in the result and in the report.
 
 ### 10.9 Surge protective devices — IEC 62305-4:2024 (version 1.8; 2024 rules 1.8.5)
 

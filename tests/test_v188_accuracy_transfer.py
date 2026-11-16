@@ -2,7 +2,6 @@
 transferred potential solved together with the station, and two fixes (the
 lossy-line node merge, the blocked Sommerfeld tables)."""
 import cmath
-import math
 import unittest
 
 import numpy as np

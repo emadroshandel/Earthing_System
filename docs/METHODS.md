@@ -178,6 +178,10 @@ Curves B and C are drawn only up to x = 4.
     n_c = 1 (square/rect.)    else [L_xL_y/A]^(0.7A/(L_xL_y))
     n_d = 1 (square/rect./L)  else D_m/√(L_x² + L_y²)             Eq. (89)–(93)
 
+For an L- or T-shaped grid these factors carry the true area, perimeter and conductor length,
+but the equations still assume an even spread of current; the result says so and the layout
+can be sent to the numerical solver of §5 for a check on its real outline (1.13.0).
+
 **Mesh and step voltages**
 
     K_h  = √(1 + h/h₀),  h₀ = 1 m                                Eq. (88)
@@ -425,7 +429,9 @@ type D 20·I_n, or, for a fuse (1.8.6):
 | Fuse | I_a | Source |
 |---|---|---|
 | gG, BS 88-2 | 0.95·230/Z_s,max of the tables (0.4 s, 2–63 A; 5 s, 2–200 A); other ratings as gG, IEC 60269 | BS 7671:2018+A2:2022 Tables 41.2, 41.4 |
-| gG / gM, any make | upper limit of the gates: (I_f, t_conv), (I_max 5 s), (I_max 0.1 s), (√(I²t_max/0.01), 0.01 s), log–log, constant I²t below 0.01 s; gM at its characteristic current | IEC 60269-1 Tables 2, 3, 7; IEC 60269-2 Table 102; IEC 60269-3 Tables 103, 203, 406, 602 |
+| gG / gM, any make | upper limit of the gates: (I_f, t_conv), (I_max 5 s), (I_max 0.1 s), (√(I²t_max/0.01), 0.01 s), log–log, constant I²t below 0.01 s; gM at its characteristic current. Small ratings by fuse system: industrial A (NH), D-type, NF cylindrical, Italian cylindrical type C, BS plug-top; the BS cylindrical system (BS 88-3) has no gates of its own and takes those of Part 1, 16–100 A | IEC 60269-1 Tables 2, 3, 7; IEC 60269-2 Table 102; IEC 60269-3 Tables 103 (system A), 203 (B), 406 (D), 602 (F), 301 (C) |
+| gD, gN (1.12.0) | the same polyline with the gates as multiples of I_n: fuse system H, gD 15–600 A (5, 8, 8.5, 13 × I_n), gN 15–6000 A in three ranges; fuse system J (class CC, 1–30 A), gD and gN; I_nf = 1.1·I_n, I_f = 1.35·I_n (1.5·I_n above 600 A) | IEC 60269-2 Tables 801–803, 1001–1003 |
+| gK (1.12.0) | gates tabulated for 1250–4800 A; I_nf = 1.25·I_n, I_f = 1.6·I_n at 4 h | IEC 60269-2 Tables 1102, 1103, 1105 |
 | aM | (6.3·I_n, 60 s), (12.5·I_n, 0.5 s), (19·I_n, 0.1 s) | IEC 60269-1 Table 4 |
 | Manufacturer's curve | current–time points, log–log, current × (1 + tolerance) | data sheet |
 
@@ -509,7 +515,8 @@ with longitudinal current I_L and leakage I_T; at each frequency
 
 plus the Sommerfeld corrections S_A (horizontal currents, TE) and S_φ (charges) of the
 half-space (Michalski and Zheng, formulation C). Soil: constant ρ₀, ε_r or Alipio–Visacro
-(CIGRE TB 781, mean / relatively conservative / conservative).
+(CIGRE TB 781, mean / relatively conservative / conservative); in layered soil one choice for
+all layers, or for each layer its own (1.13.0).
 
 **Layered soil** — the exact transmission-line Green's functions of the stack (air, layers
 1 … N): u_i = √(λ² + γ_i²), Z^e_i = u_i/κ_i, Z^h_i = jωμ₀/u_i,
@@ -636,7 +643,8 @@ into any design formula. Also available: `tb781_counterpoise_zp1st` (Eq. 4.1–4
 
 **Inductive coupling** (CIGRE TB 95, AS/NZS 4853). `D_e = 658.5·√(ρ/f)` and
 `z_m = π²f·10⁻⁴ + j·4πf·10⁻⁴·ln(D_e/d)` Ω/km, valid for `d ≪ D_e`. The induced EMF is
-`E = k·|z_m|·L·I`.
+`E = k·|z_m|·L·I`, with k the screening factor: 1 without shield wires, `k = 1 − z_m,ps/z_s`
+with them (§11, 1.13.0).
 
 **HVDC electrode** (EPRI EL-2020). `Δθ_max = V²/(2ρλ)` and `m = M·I·t/(z·F)`.
 
@@ -660,6 +668,7 @@ bonding strap has `|Z| = 2πf·(1 µH/m)·ℓ`.
 | Non-equipotential solution | thin-wire circuit–field model at 50/60 Hz (internal impedance, self and mutual inductance with earth return); surface potential from the static Green's function of the complex leakage currents | Grcev & Dawalibi (1990) |
 | Non-equipotential, reduced (1.8.7) | currents eliminated: Y = Dᵀ Z_L⁻¹ D + Mᵀ Z_T⁻¹ M (N_n × N_n), I_L = Z_L⁻¹ D V, I_T = Z_T⁻¹ M V; up to 3000 segments (was 1500) | — |
 | Non-equipotential, two scales (1.8.9) | above 3000 segments (counted after the cuts): coarse circuit-field model → V_n; V interpolated along each conductor to the fine mid-points; P I_f = V (real, imaginary), dense or H-matrix + GMRES; I_f scaled to I_G (ratio reported); surface, touch and step from I_f, metal at the fine segment ends; Z and V_n from the coarse model | 300 m grid: touch, step within 0.4 % of the full 5 m model (20 m alone: 6–20 %) |
+| Plate of another outline (1.12.0; openings 1.13.1) | a horizontal plate with square corners, given by its corners, and square-cornered openings wholly inside it, clear of the edge and of each other: cut along every corner's x (or y) into the fewest rectangles, each a plate of the row below. A rectangle cut in two or three has the resistance of the whole within 0.15 %; the two directions of cutting agree within 0.2 % | — |
 | Plate (1.9.0) | n strips along the long side, edges t_k = ½ − ½cos(πk/n) across the short side; strip = wire of radius w_k/2π (array ≡ plane); segments short side/n, not graded; n = 16, ≥ π·W/(2.4 d) for a horizontal plate, ≤ 64 | Panel solution and Read (1997): +0.08 to +0.22 % at n = 16 |
 | Shortest segment (1.9.1) | bare conductors: segment length ≥ 10 radii (bem, hf); plates exempt (validated strips); concrete-encased ≥ 1.5 r_c | below ~4 radii the matrix is indefinite (negative leakage) |
 | Shield-wire bundle (1.9.2) | two wires bonded at every tower: z = 1/(1ᵀZ⁻¹1) = (z_s + z_m(d))/2 per km | identity to 10⁻¹² |
@@ -674,15 +683,20 @@ bonding strap has `|Z| = 2πf·(1 µH/m)·ℓ`.
 | Fall-of-potential curve | R(x) = (V_E − V_P(x))/I with grid (+I) and current electrode (−I) solved together | IEEE Std 81-2025 §8 |
 | Induced EMF on a parallel conductor | z_m·I per metre over the parallel stretch, series source in the lossy line | Carson (1926); IEEE 80 §17.3 |
 | Induced EMF, any route (1.8.5) | e(s) = z_m(d(s))·I·(t·u), nearest point of the faulted line; 0 beyond its ends or d > D_e | Carson (1926); ITU-T K.26 sectioning |
+| Screening factor of shield wires (1.13.0) | I_earth = k·I, k = 1 − z_m/z_s; z_s the self impedance with earth return of the shield wire (two wires: the bundle, (z_s + z_m(d))/2), z_m its mutual impedance with the faulted phase; the inducing current of the two rows above becomes k·I. Away from the line's ends and at a distance large against the phase-to-shield-wire spacing | ITU-T K.26; Carson (1926); equal to the long shield-wire ladder to 10⁻⁶ |
 | Shield-wire ladder, real lines (1.8.5) | span-by-span Z_k, EMF −z_m·ℓ_k·I, R_t,k per tower; other lines as ladder input admittances at the station node | Endrenyi (1967); EREC S34 |
 | Cable-sheath return (1.8.5) | sheath ladder with core coupling, z_s, z_m by Carson; equals EREC S34 D.2.1/D.2.3 for one three-core section | EREC S34:2018 App. D |
 | Cross-bonded sheaths (1.9.4) | every sheath of every minor section a branch (Carson matrix with the faulted core), transpositions at the link boxes, earths at A, B and the major joints; link boxes open | equals the both-ends model with earths at the major joints for equal sections (10⁻¹²); independent path-by-path solution (10⁻¹⁰) |
 | Collection areas | A_D = LW + 6H(L + W) + 9πH²; A_M = 2r_M(L + W) + πr_M², r_M = 350/U_w; A_L = 40L_L (0.6√ρ·L_L buried, ρ > 400 Ω·m); A_I = 2r_I·L_L, r_I = 2000/U_w^1.8; N_SG = k·N_G | IEC 62305-2:2024 Annex A |
 | Risk R, frequency F | R = R_L1 + R_L2 per zone (Table 3, with P_P = t_z/8760, P_e = t_e/8760); F = F_C + F_M + F_W + F_Z (Table 4); R_T = 10⁻⁵, F_T set by the owner | IEC 62305-2:2024 §6–9, Annexes A–C, F |
 | Damage to the surroundings (1.9.5) | R_XE of Table E.1: Table 3 with P_P → t_zE/8760 (Table E.2) and L → L_F1E, L_O1E (Table E.3), L_F2E, L_O2E (Table E.4); added to R_L1, R_L2 of the zone | IEC 62305-2:2024 Annex E, (C.1)–(C.2) |
+| Thunderstorm warning, damage inside the site fence (1.12.0) | L_F1E, L_O1E × P_TWS, or × (1 − P_TWS) as footnote g is printed, or × 1 (not applied, the default); only with a TWS (P_TWS < 1) and damage that stays inside the fence | IEC 62305-2:2024 Table E.3 footnote g; P_TWS as defined in Annex B |
 | SPD current share | I_imp = 0.5·I/(n_s·m); conventional surge currents by source | IEC 62305-1:2024 Annex E |
 | SPD protection condition | U_p/f = U_p + ΔU, ΔU = 0.1·I_SPD kV/m; ≤ U_w, ≤ 0.8U_w (≤ 10 m), ≤ (U_w − U_i)/k (> 10 m, k = 1…2); U_p ≤ 0.5U_w critical; I_imp per mode Table C.3 | IEC 62305-4:2024 Annex C |
 | Quadrature tiers (1.8.4) | matrix: 6 × 10 Galerkin within 2.5 L, 3 × 4 to 8 L, 4-point collocation beyond; field: 12 points within 5 L, 2 points beyond | Gauss–Legendre |
 | DXF import (1.8.4) | ASCII DXF ENTITIES: LINE, LWPOLYLINE/POLYLINE (bulge = tan θ/4, chords ≤ 15°), ARC, CIRCLE, POINT, INSERT; unit from $INSUNITS | AutoCAD DXF reference |
+| DXF curves (1.12.0) | ELLIPSE: c + u·cos t + (N × u)·ratio·sin t, chords ≤ 15°; SPLINE: B-spline of the stored degree, knots and weights by de Boor's algorithm, eight chords per knot span (through the fit points when there are no control points) | AutoCAD DXF reference; de Boor (1978) |
+| DXF depth (1.12.0) | typed: every electrode at the depth given, the drawing a plan. From the drawing: depth = \|z − z_ground\| × scale for whatever is drawn off the ground level; a 3D line a sloping conductor, a vertical line a rod (top depth, length), a point or block the top of a rod; entities at z_ground keep the typed depth; a vertical line through z_ground is refused | — |
+| DXF extrusion direction (1.13.1) | ARC, CIRCLE, LWPOLYLINE, 2D POLYLINE, INSERT with N ≠ +z: A_x = (\|N_x\|, \|N_y\| < 1/64 ? Y × N : Z × N), A_y = N × A_x, P = x·A_x + y·A_y + z·N; a circle on a tilted plane becomes 24 chords; LINE, POINT, 3D POLYLINE, ELLIPSE and SPLINE are stored in world axes | AutoCAD DXF reference, arbitrary axis algorithm; equal to ezdxf to 10⁻¹⁵ |
 | Binary DXF (1.9.5) | sentinel "AutoCAD Binary DXF"; group codes of 1 byte (255 + 2 bytes) to R12, 2 bytes after; values by code range (double, int16/32/64, bool, chunk, zero-terminated string); strings UTF-8 from AC1021, else $DWGCODEPAGE | AutoCAD DXF reference, binary DXF |
 | Governing value (1.8.2) | X_gov = max(X_plain, X_conv, X_seasonal, X_MC,95 %, X_non-equipotential) over studies on the same model; zone and fence touch × X_gov/X_plain | — |

@@ -28,7 +28,7 @@ class TestGraded(unittest.TestCase):
     def test_mesh(self):
         r = sweep(200, True)
         self.assertLessEqual(r["segments"], 200)
-        g = r["grading"]
+        self.assertIn("grading", r)
         w = r["model"].w
         d = np.linalg.norm(w.mid - np.array([0, 0, 0.5]), axis=1)
         near = w.L[d < 1.0]

@@ -65,7 +65,6 @@ class TestFieldAndAssembly(unittest.TestCase):
         self._check_field(_net(fence=True))
 
     def test_tiered_assembly_matches_the_full_rule(self):
-        from earthsys import bem
         net = _net(rho2=50, h=3)
         P_fast = net.build_matrix()
         P_full = net.build_matrix(mid_rule=None)

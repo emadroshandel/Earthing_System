@@ -856,7 +856,6 @@ class Network:
                 rad = rc
             a = np.array(a, float)
             b = np.array(b, float)
-            L = float(np.linalg.norm(b - a))
             # split at the layer interfaces (and a vertical soil boundary)
             # so that every segment lies in one soil zone and sees that
             # zone's Green's function
@@ -1185,7 +1184,6 @@ class Network:
     def _collocation(self, rows, cols):
         """Pass-1 (4-point collocation) coefficients for the rows x cols
         block, evaluated directly (the compressed solver's entry function)."""
-        segs = self.segments
         rows = np.asarray(rows, int)
         cols = np.asarray(cols, int)
         out = np.zeros((rows.size, cols.size))
@@ -2246,7 +2244,7 @@ class Network:
             sgn = 1.0 if area > 0 else -1.0
         else:
             sgn = 1.0
-        samples, tang, norm = [], [], []
+        samples, norm = [], []
         for a, b in zip(pts[:-1], pts[1:]):
             L = float(np.linalg.norm(b - a))
             if L < 1e-9:

@@ -17,7 +17,7 @@ class TestPieces(unittest.TestCase):
             dict(kind="rod", x=3, y=2, top_depth=0.5, length=3, radius=0.008)]))
         net.discretise(2.0)
         bem.clear_cache()
-        s = net.solve(method="dense", symmetry=False)
+        net.solve(method="dense", symmetry=False)
         ref = net.Ibasis[:, 0] / net.Z[0, 0]            # P⁻¹·1
         V = np.full(len(net.segments), 2.0 - 1.0j)
         I = net.leakage_for_potentials(V)
